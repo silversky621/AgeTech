@@ -71,7 +71,7 @@ DB는 `pgvector/pgvector:0.8.7-pg16-bookworm` 이미지를 사용하며 로컬 `
 | `GET/PATCH/DELETE /api/v1/profile` | 본인 프로필 조회·동의 후 저장·철회 또는 삭제 |
 | `GET /api/v1/welfare` | 게시된 활성 복지 목록, 검색·지역·중앙/지자체 필터와 페이지 조회 |
 | `GET /api/v1/welfare/{service_id}` | 원천 ID로 상세·신청 안내·문의처·판본·확인 시각 조회 |
-| `POST /api/v1/welfare/recommendations` | 지역 범위와 연령·독거 관련 원문 단서에 따른 후보 정렬, 자격 확정 아님 |
+| `POST /api/v1/welfare/recommendations` | 지역 범위·원문 나이 조건·독거 단서로 후보 정렬, 본인 나이가 분명히 안 맞는 사업만 제외, 자격 확정 아님 |
 | `GET /api/v1/saved-welfare` | 본인이 저장한 복지 목록 |
 | `GET/PUT/DELETE /api/v1/saved-welfare/{service_id}` | 본인 저장 상태·저장·해제, 반복 요청 시 중복 없음 |
 | `/docs` | Swagger UI |

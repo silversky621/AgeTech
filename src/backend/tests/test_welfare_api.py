@@ -33,12 +33,19 @@ def test_age_matching_for_young_and_older_adults():
         ("all", "주민 상담", "전 연령"),
         ("senior", "어르신 교통 지원", "만 65세 이상"),
         ("unknown", "일반 안내", "소득과 거주 조건을 확인하세요"),
+        ("middle", "중장년 일자리 상담", "구직 등록자"),
+        ("care", "효행장려금", "100세 이상의 부모 등을 부양하는 사람"),
     ]
+    stages = {"middle": ["중장년", "노년"]}
     candidates = [
         (
             (
                 SimpleNamespace(source_id=key),
-                SimpleNamespace(title=title, target_text=target),
+                SimpleNamespace(
+                    title=title,
+                    target_text=target,
+                    normalized={"life_stages": stages.get(key, ["노년"])},
+                ),
             ),
             "전국",
             "national",
@@ -53,8 +60,26 @@ def test_age_matching_for_young_and_older_adults():
 
     assert found(20) == {"young", "all"}
     assert found(35) == {"all"}
-    assert found(65) == {"all", "senior", "unknown"}
-    assert found(100) == {"all", "senior", "unknown", "longevity"}
+    # 40–64: the source "중장년" tag counts as evidence without an age in the text.
+    assert found(60) == {"all", "middle"}
+    # The care allowance names the parent's age, so it is never hidden by it.
+    assert found(65) == {"all", "senior", "unknown", "middle", "care"}
+    assert found(100) == {"all", "senior", "unknown", "longevity", "middle", "care"}
+
+    reasons = dict(
+        (row[0].source_id, reasons)
+        for row, reasons in recommend_services(candidates, 70, None)
+    )
+    assert reasons["senior"][-1].startswith("지원 대상 원문에 ‘만 65세 이상’")
+    assert "본인에게 해당하는지 확인해 주세요" in reasons["care"][-1]
+    middle = dict(
+        (row[0].source_id, reasons)
+        for row, reasons in recommend_services(candidates, 60, None)
+    )["middle"]
+    assert middle[-1].startswith("복지로에서 중장년 대상으로도 분류된")
+    # Clear matches rank before unclear ones in the same region.
+    order = [row[0].source_id for row, _ in recommend_services(candidates, 70, None)]
+    assert order.index("senior") < order.index("care")
 
 
 def catalog_snapshot(tmp_path, source):
@@ -213,7 +238,7 @@ def test_recommendations_rank_source_cues_without_determining_eligibility(welfar
     assert any("65" in reason for reason in data["items"][2]["reasons"])
     assert any("1인" in reason for reason in data["items"][2]["reasons"])
     assert any("확정하지" in warning for warning in data["warnings"])
-    assert data["rules_version"] == "welfare-candidates-v2"
+    assert data["rules_version"] == "welfare-candidates-v3"
     under_age = client.post(
         f"{BASE}/recommendations", json={"age": 50, "region": "대구"}
     ).json()["data"]
