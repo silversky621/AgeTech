@@ -1,7 +1,7 @@
 // 관리자 웹 Cloudflare Worker.
 // 정적 파일(dist)은 Cloudflare가 바로 내주고, /api/* 요청만 이 코드가 받는다(wrangler.jsonc의 run_worker_first).
 // /api/v1/* 를 운영 API로 그대로 넘기므로 브라우저는 같은 주소로만 통신하고, 백엔드 CORS 설정이 필요 없다.
-const API_ORIGIN = 'https://agetech.jaychoi.dev'
+const API_ORIGIN = 'https://agetech-api.jaychoi.dev'
 const NO_STORE_HEADERS = ['Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control']
 
 export default {
