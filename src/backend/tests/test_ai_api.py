@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select, update
 from test_auth import guest
 from test_foods_api import foods_db  # noqa: F401
-from test_nvidia_ai import picture
+from test_gemini_ai import picture
 from test_public_data_import import corrections, snapshot
 from test_topic_requests import parallel
 
@@ -24,7 +24,7 @@ from app.schemas.ai import (
     FoodInference,
     IngredientInference,
 )
-from app.services import food_rag, nvidia_ai
+from app.services import food_rag, gemini_ai
 
 BASE = "/api/v1/ai"
 
@@ -128,14 +128,14 @@ def ingredients_db(ai_db, tmp_path, monkeypatch):
             }
         )
     )
-    monkeypatch.setattr(nvidia_ai, "estimate_ingredients", estimate)
+    monkeypatch.setattr(gemini_ai, "estimate_ingredients", estimate)
     return client, db, estimate
 
 
 def test_ingredient_estimate_requires_auth_and_consent(ai_db, monkeypatch):
     client, _ = ai_db
     provider = Mock()
-    monkeypatch.setattr(nvidia_ai, "estimate_ingredients", provider)
+    monkeypatch.setattr(gemini_ai, "estimate_ingredients", provider)
     read(client.post(BASE + "/food-ingredients", json=ingredient_body()), 401)
     _, headers = guest(client)
     for update_body in (
@@ -251,12 +251,12 @@ def test_revoked_session_discards_ingredient_result(ingredients_db):
 @pytest.fixture
 def ai_db(request, monkeypatch):
     database = request.getfixturevalue("foods_db")
-    monkeypatch.setenv("NVIDIA_AI_ENABLED", "true")
-    monkeypatch.setenv("NVIDIA_API_KEY", "fixture")
+    monkeypatch.setenv("GEMINI_AI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
     get_settings.cache_clear()
     # API tests must never fall through to the real key or an external endpoint.
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         Mock(side_effect=AssertionError("External requests forbidden in tests")),
     )
@@ -281,7 +281,7 @@ def chat_payload():
 def test_ai_requires_authentication_and_explicit_processing_consent(ai_db, monkeypatch):
     client, _ = ai_db
     call = Mock()
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
     read(client.post(BASE + "/chat", json=chat_payload()), 401)
     _, headers = guest(client)
     read(
@@ -307,9 +307,9 @@ def test_chat_uses_real_provider_interface_without_saving_prompt(ai_db, monkeypa
     call = Mock(
         return_value=ChatAnswer(answer="식단추천에서 식생활 서비스를 눌러주세요.")
     )
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
     result = read(client.post(BASE + "/chat", json=chat_payload(), headers=headers))
-    assert result["provider"] == "NVIDIA" and result["answer"]
+    assert result["provider"] == "Gemini" and result["answer"]
     assert result["sources"] == []  # retrieval is off in tests: the plain answer
     call.assert_called_once_with(chat_payload()["message"])
     assert db.scalar(select(func.count()).select_from(AIUsageBucket)) == 2
@@ -320,7 +320,7 @@ def test_food_questions_return_cited_sources_without_the_plain_call(ai_db, monke
     client, db = ai_db
     _, headers = guest(client)
     plain = Mock()
-    monkeypatch.setattr(nvidia_ai, "chat", plain)
+    monkeypatch.setattr(gemini_ai, "chat", plain)
     grounded = ChatResult(
         answer="고등어된장구이를 해 보세요 [1].",
         model="fixture",
@@ -349,7 +349,7 @@ def test_chat_sources_follow_the_profile_allergies(ai_db, monkeypatch):
     client, _ = ai_db
     _, headers = guest(client)
     monkeypatch.setattr(
-        nvidia_ai, "chat", Mock(return_value=ChatAnswer(answer="일반 안내"))
+        gemini_ai, "chat", Mock(return_value=ChatAnswer(answer="일반 안내"))
     )
     search = Mock(return_value=None)
     monkeypatch.setattr(food_rag, "answer", search)
@@ -375,10 +375,10 @@ def test_chat_sources_follow_the_profile_allergies(ai_db, monkeypatch):
 def test_disabled_ai_returns_actionable_error_without_provider_call(ai_db, monkeypatch):
     client, db = ai_db
     _, headers = guest(client)
-    monkeypatch.setenv("NVIDIA_AI_ENABLED", "false")
+    monkeypatch.setenv("GEMINI_AI_ENABLED", "false")
     get_settings.cache_clear()
     call = Mock()
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
     assert (
         read(client.post(BASE + "/chat", json=chat_payload(), headers=headers), 503)[
             "code"
@@ -393,7 +393,7 @@ def test_document_ocr_requires_consent_and_does_not_create_a_record(ai_db, monke
     client, db = ai_db
     _, headers = guest(client)
     provider = Mock(return_value=DocumentText(text="주민센터 안내"))
-    monkeypatch.setattr(nvidia_ai, "transcribe_document", provider)
+    monkeypatch.setattr(gemini_ai, "transcribe_document", provider)
     path = BASE + "/document-photo"
     body = {"image_base64": base64.b64encode(picture(metadata=True)).decode()}
 
@@ -432,7 +432,7 @@ def test_photo_defaults_to_source_serving_or_explicit_ai_estimate(ai_db, monkeyp
         }
     )
     call = Mock(return_value=inference)
-    monkeypatch.setattr(nvidia_ai, "recognize", call)
+    monkeypatch.setattr(gemini_ai, "recognize", call)
     body = {
         "image_base64": base64.b64encode(picture()).decode(),
         "allow_external_processing": True,
@@ -482,7 +482,7 @@ def similar_db(ai_db, tmp_path):
 def recognized_foods(client, monkeypatch, names):
     _, headers = guest(client)
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "recognize",
         lambda _: FoodInference.model_validate(
             {
@@ -584,14 +584,14 @@ def test_nonfood_or_unmatched_food_is_not_filled_with_sample_nutrition(
         "allow_external_processing": True,
     }
     monkeypatch.setattr(
-        nvidia_ai, "recognize", lambda _: FoodInference(is_food=False, foods=[])
+        gemini_ai, "recognize", lambda _: FoodInference(is_food=False, foods=[])
     )
     assert (
         read(client.post(BASE + "/food-photo", json=body, headers=headers))["foods"]
         == []
     )
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "recognize",
         lambda _: FoodInference.model_validate(
             {
@@ -618,7 +618,7 @@ def test_bad_photo_does_not_consume_daily_budget(ai_db, monkeypatch):
     client, db = ai_db
     _, headers = guest(client)
     call = Mock()
-    monkeypatch.setattr(nvidia_ai, "recognize", call)
+    monkeypatch.setattr(gemini_ai, "recognize", call)
     body = {
         "image_base64": base64.b64encode(b"not an image" * 5).decode(),
         "allow_external_processing": True,
@@ -694,7 +694,7 @@ def test_user_quota_is_atomic_with_global_counter(ai_db, monkeypatch):
     monkeypatch.setenv("AI_DAILY_USER_LIMIT", "1")
     get_settings.cache_clear()
     call = Mock(return_value=ChatAnswer(answer="안내예요."))
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
     read(client.post(BASE + "/chat", json=chat_payload(), headers=headers))
     assert (
         read(client.post(BASE + "/chat", json=chat_payload(), headers=headers), 429)[
@@ -715,7 +715,7 @@ def test_global_quota_cannot_be_bypassed_with_another_guest(
     monkeypatch.setenv("AI_DAILY_GLOBAL_LIMIT", "1")
     get_settings.cache_clear()
     call = Mock(return_value=ChatAnswer(answer="안내예요."))
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
     responses = parallel(
         SimpleNamespace(connection=pg_connection),
         [
@@ -749,7 +749,7 @@ def test_logout_during_upstream_call_does_not_return_answer(ai_db, monkeypatch):
         db.commit()
         return ChatAnswer(answer="폐기된 세션에 보여주면 안 되는 답변")
 
-    monkeypatch.setattr(nvidia_ai, "chat", logged_out)
+    monkeypatch.setattr(gemini_ai, "chat", logged_out)
     response = client.post(BASE + "/chat", json=chat_payload(), headers=headers)
     read(response, 401)
     assert "폐기된 세션에 보여주면" not in response.text
@@ -761,7 +761,7 @@ def test_body_limit_is_enforced_before_provider_even_without_content_length(
     client, _ = ai_db
     _, headers = guest(client)
     call = Mock()
-    monkeypatch.setattr(nvidia_ai, "chat", call)
+    monkeypatch.setattr(gemini_ai, "chat", call)
 
     def chunks():
         yield b'{"message":"'

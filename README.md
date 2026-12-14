@@ -33,7 +33,7 @@
 | 앱 | Flutter (Android) · 카카오 로그인 · 기기 TTS |
 | 백엔드 | Python 3.12 · FastAPI · PostgreSQL 16 + pgvector · Alembic |
 | 데이터·RAG | Python · uv · KURE-v1 임베딩 · 공공데이터 수집·검증·영양 매핑 파이프라인 |
-| AI | NVIDIA API 모델(대화·사진) |
+| AI | Google Gemini API(대화·사진·서류 글자 읽기) |
 | 관리자 웹 | React · TypeScript · Vite |
 | 배포 | Docker Compose · GitHub Actions |
 

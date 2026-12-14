@@ -7,7 +7,7 @@
 |---|---|
 | API | `<당시 임시 서버 주소>` `POST /api/v1/ai/chat` (게스트 세션 2개, 지역·프로필 없음 — 앱 AI 도우미와 같은 입력) |
 | 수집 | 2026-12-04 21:03:42 ~ 2026-12-04 21:06:17 (KST), 질문을 하나씩 차례로 보냄 |
-| 대화 모델 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
+| 대화 모델 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` (Gemini로 바꾸기 전에 잰 결과) |
 | 질문 | `src/data/agetech_data/resources/rag_eval_questions.json` (sha256 `9aa76e79bfed`) 중 레시피 14, 제철 6, 정답 없음 6 — 요청 26건 |
 | 결과 원본 | `docs/data/samples/rag_food_answer_eval_20261204.json` (답 글·붙은 자료·근거 원문 — 공개 조회 API로 받아 색인 규칙으로 만든 글) |
 | 결과 지문 | `8e16487b6272124d99aa2a2125248469acdd7853b2f048c2d6b63fc21b4bbf06` |

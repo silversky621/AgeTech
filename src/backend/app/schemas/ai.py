@@ -61,7 +61,7 @@ class ChatSource(ContractModel):
 
 
 class ChatResult(ChatAnswer):
-    provider: Literal["NVIDIA"] = "NVIDIA"
+    provider: Literal["Gemini"] = "Gemini"
     model: str
     notice: str = (
         "AI가 만든 참고 답변이에요. 개인 건강 상담이나 진료를 대신하지 않아요."
@@ -133,7 +133,7 @@ class PhotoDish(RecognizedDish):
 class PhotoResult(ContractModel):
     is_food: bool
     foods: list[PhotoDish]
-    provider: Literal["NVIDIA"] = "NVIDIA"
+    provider: Literal["Gemini"] = "Gemini"
     model: str
     notice: str = "사진으로 찾은 음식 후보예요. 기본 1인분의 예상 양을 확인하거나 바꿔 주세요. 사진에서 실제 중량을 측정한 값은 아니에요."
 

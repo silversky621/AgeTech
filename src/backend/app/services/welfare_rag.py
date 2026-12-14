@@ -14,10 +14,9 @@ from agetech_data.welfare.query import resolve_region
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.schemas.welfare_chat import WelfareChatResult, WelfareChatSource
-from app.services import nvidia_ai, rag_embedding
+from app.services import gemini_ai, rag_embedding
 
 SEARCH_SQL = Path(__file__).resolve().parents[4] / "docs/data/sql/rag_search.sql"
 NO_EVIDENCE_ANSWER = "검색한 복지 자료에서 질문에 맞는 안내를 확인하지 못했어요. 복지 추천에서 직접 찾아보거나 거주지 주민센터에 문의해 주세요."
@@ -113,8 +112,8 @@ def sources(hits):
 def result(retrieval, answer, *, status, selected=None):
     return WelfareChatResult(
         answer=answer,
-        provider="NVIDIA" if status == "generated" else "references",
-        model=get_settings().nvidia_model if status == "generated" else None,
+        provider="Gemini" if status == "generated" else "references",
+        model=gemini_ai.model_used() if status == "generated" else None,
         answer_status=status,
         evidence_status=evidence_status(retrieval.hits),
         index_version=retrieval.index_version,
@@ -192,7 +191,7 @@ def answer(db, payload):
     generated = None
     reason = None
     try:
-        generated = nvidia_ai.welfare_chat(payload.message, context)
+        generated = gemini_ai.welfare_chat(payload.message, context)
     except AppError as error:
         # A provider outage must not hide already-retrieved official sources.
         reason = error.code

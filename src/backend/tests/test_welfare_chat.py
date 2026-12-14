@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import AIUsageBucket, AuthSession, WelfareRevision, WelfareService
 from app.schemas.welfare_chat import WelfareGroundedAnswer
-from app.services import nvidia_ai, rag_embedding
+from app.services import gemini_ai, rag_embedding
 
 BASE = "/api/v1/ai/welfare-chat"
 
@@ -29,12 +29,12 @@ def rag_db(request, monkeypatch):
     monkeypatch.setenv("WELFARE_RAG_ENABLED", "true")
     monkeypatch.setenv("RAG_EMBEDDING_URL", "http://embedding:8091")
     monkeypatch.setenv("RAG_EMBEDDING_TOKEN", uuid4().hex)
-    monkeypatch.setenv("NVIDIA_AI_ENABLED", "true")
-    monkeypatch.setenv("NVIDIA_API_KEY", "fixture")
+    monkeypatch.setenv("GEMINI_AI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
     get_settings.cache_clear()
     monkeypatch.setattr(ai, "_slots", BoundedSemaphore(2))
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         Mock(side_effect=AssertionError("External requests forbidden")),
     )
@@ -45,7 +45,7 @@ def rag_db(request, monkeypatch):
             answer="공식 자료를 확인해 보세요. [1]", citations=[1]
         )
     )
-    monkeypatch.setattr(nvidia_ai, "welfare_chat", generated)
+    monkeypatch.setattr(gemini_ai, "welfare_chat", generated)
     schema = db.scalar(text("SELECT current_schema()"))
     assert schema.startswith("import_test_") and len(schema) == 44
     db.execute(text(f'SET search_path TO "{schema}", public'))
@@ -152,7 +152,7 @@ def test_rag_search_reuses_sql_with_region_dedupe_dates_and_official_sources(rag
     client, _, vector, generated = rag_db
     _, headers = guest(client)
     result = ask(client, headers, region="대구", district="남구")
-    assert result["answer_status"] == "generated" and result["provider"] == "NVIDIA"
+    assert result["answer_status"] == "generated" and result["provider"] == "Gemini"
     assert result["region"] == "대구광역시" and result["district"] == "남구"
     assert result["sources"][0]["url"].startswith("https://www.bokjiro.go.kr/")
     assert result["sources"][0]["checked_at"].startswith("2026-11-18")

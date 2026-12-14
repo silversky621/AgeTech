@@ -322,7 +322,7 @@ class _PhotoFoodScreenState extends State<PhotoFoodScreen> {
                       const Text('비슷한 음식도 찾지 못했어요. 음식 이름을 바꿔 직접 찾아 주세요.'),
                       if (widget.aiApi != null) ...[
                         const Text(
-                          '음식 이름을 NVIDIA AI로 보내 일반적인 1인분 재료와 양을 예상할 수 있어요. 사진은 다시 보내지 않아요.',
+                          '음식 이름을 Google Gemini AI로 보내 일반적인 1인분 재료와 양을 예상할 수 있어요. 사진은 다시 보내지 않아요.',
                         ),
                         FilledButton(
                           onPressed: () => _estimateIngredients(i),

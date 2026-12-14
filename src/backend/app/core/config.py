@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     session_ttl_seconds: int = Field(default=604800, ge=300, le=2592000)
     admin_session_ttl_seconds: int = Field(default=3600, ge=300, le=28800)
     kakao_app_id: int | None = Field(default=None, gt=0)
-    nvidia_api_key: SecretStr | None = None
-    nvidia_ai_enabled: bool = False
+    gemini_api_key: SecretStr | None = None
+    gemini_ai_enabled: bool = False
     welfare_rag_enabled: bool = False
     data_retry_enabled: bool = False
     rag_embedding_url: str | None = None
@@ -57,17 +57,27 @@ class Settings(BaseSettings):
     def empty_embedding_token(cls, value):
         return None if value == "" else value
 
-    nvidia_model: str = Field(
-        default="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    # First model, then the fallbacks in order when one is busy (429/5xx) or slow.
+    # New Gemini projects cannot use gemini-2.5-flash (404 since 2026-12).
+    gemini_model: str = Field(
+        default="gemini-3.5-flash-lite",
         min_length=1,
         max_length=128,
-        pattern=r"^[A-Za-z0-9._/-]+$",
+        pattern=r"^[A-Za-z0-9._-]+$",
     )
-    nvidia_timeout_seconds: float = Field(default=25, ge=3, le=60)
+    gemini_fallback_models: str = Field(
+        default="gemini-3.1-flash-lite,gemini-3-flash-preview",
+        max_length=400,
+        pattern=r"^[A-Za-z0-9._,-]*$",
+    )
+    # Whole budget for one answer, shared by the first model and the fallbacks;
+    # one model gets at most gemini_ai.MAX_ATTEMPT_SECONDS of it.
+    # The app waits 40 s; welfare answers spend up to 5 s on retrieval first.
+    gemini_timeout_seconds: float = Field(default=30, ge=3, le=60)
     ai_daily_user_limit: int = Field(default=30, ge=1, le=1000)
     ai_daily_global_limit: int = Field(default=100, ge=1, le=10000)
 
-    @field_validator("nvidia_api_key", mode="before")
+    @field_validator("gemini_api_key", mode="before")
     @classmethod
     def empty_ai_key_is_disabled(cls, value):
         return None if value == "" else value

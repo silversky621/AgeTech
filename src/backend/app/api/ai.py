@@ -46,7 +46,7 @@ from app.schemas.ai import (
 from app.schemas.common import ErrorResponse, SuccessResponse, build_meta
 from app.schemas.profile import Preferences
 from app.schemas.welfare_chat import WelfareChatRequest, WelfareChatResult
-from app.services import food_rag, nvidia_ai, rag_embedding, welfare_rag
+from app.services import food_rag, gemini_ai, rag_embedding, welfare_rag
 from app.services.food_nutrition import active_foods
 from app.services.food_portions import validate_ingredient_portion
 from app.services.meal_recommendations import profile_allergens
@@ -109,7 +109,7 @@ def _budget(db, auth):
         db.commit()
     except SQLAlchemyError:
         db.rollback()
-        raise nvidia_ai.unavailable() from None
+        raise gemini_ai.unavailable() from None
     except AppError:
         db.rollback()
         raise
@@ -118,7 +118,7 @@ def _budget(db, auth):
 @contextmanager
 def _request_slot(*, check_provider=True):
     if check_provider:
-        nvidia_ai.check_enabled()
+        gemini_ai.check_enabled()
     if not _slots.acquire(blocking=False):
         raise AppError(
             429,
@@ -139,7 +139,7 @@ def _avoided_allergens(db, auth) -> set[str]:
         profile = db.get(Profile, auth.user.id)
     except SQLAlchemyError:
         db.rollback()
-        raise nvidia_ai.unavailable() from None
+        raise gemini_ai.unavailable() from None
     if profile is None:
         return set()
     return profile_allergens(Preferences.model_validate(profile.preferences))
@@ -155,12 +155,12 @@ def chat(request: Request, payload: ChatRequest, db: DbSession, auth: CurrentAut
         # allergens (or was not fully checked) is never offered as a source.
         result = food_rag.answer(db, payload.message, _avoided_allergens(db, auth))
         if result is None:
-            answer = nvidia_ai.chat(payload.message)
-            result = ChatResult(answer=answer.answer, model=get_settings().nvidia_model)
+            answer = gemini_ai.chat(payload.message)
+            result = ChatResult(answer=answer.answer, model=gemini_ai.model_used())
         try:
             _active(db, auth)
         except SQLAlchemyError:
-            raise nvidia_ai.unavailable() from None
+            raise gemini_ai.unavailable() from None
     return SuccessResponse(data=result, meta=build_meta(request))
 
 
@@ -275,22 +275,22 @@ def document_photo(
     request: Request, payload: PhotoRequest, db: DbSession, auth: CurrentAuth
 ):
     with _request_slot():
-        clean = nvidia_ai.sanitize_photo(payload.image_base64, max_side=1600)
+        clean = gemini_ai.sanitize_photo(payload.image_base64, max_side=1600)
         _budget(db, auth)
-        result = nvidia_ai.transcribe_document(clean)
+        result = gemini_ai.transcribe_document(clean)
         try:
             _active(db, auth)
         except SQLAlchemyError:
-            raise nvidia_ai.unavailable() from None
+            raise gemini_ai.unavailable() from None
     return SuccessResponse(data=result, meta=build_meta(request))
 
 
 @router.post("/food-photo", response_model=SuccessResponse[PhotoResult])
 def photo(request: Request, payload: PhotoRequest, db: DbSession, auth: CurrentAuth):
     with _request_slot():
-        clean = nvidia_ai.sanitize_photo(payload.image_base64)
+        clean = gemini_ai.sanitize_photo(payload.image_base64)
         _budget(db, auth)
-        inference = nvidia_ai.recognize(clean)
+        inference = gemini_ai.recognize(clean)
         try:
             _active(db, auth)
             index = None
@@ -309,10 +309,10 @@ def photo(request: Request, payload: PhotoRequest, db: DbSession, auth: CurrentA
                     )
                     for dish in inference.foods
                 ],
-                model=get_settings().nvidia_model,
+                model=gemini_ai.model_used(),
             )
         except (SQLAlchemyError, TypeError, ValueError):
-            raise nvidia_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
+            raise gemini_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
     # No photo, prompt, meal log or guessed nutrient value is stored by this endpoint.
     return SuccessResponse(data=result, meta=build_meta(request))
 
@@ -420,8 +420,8 @@ def ingredients(
         try:
             reference, context = _reference_recipe(db, payload.dish_name)
         except SQLAlchemyError:
-            raise nvidia_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
-        inferred = nvidia_ai.estimate_ingredients(
+            raise gemini_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
+        inferred = gemini_ai.estimate_ingredients(
             payload.dish_name, payload.standard_serving_grams, context
         )
         try:
@@ -439,5 +439,5 @@ def ingredients(
                 ],
             )
         except (SQLAlchemyError, TypeError, ValueError):
-            raise nvidia_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
+            raise gemini_ai.unavailable("AI_MATCH_UNAVAILABLE") from None
     return SuccessResponse(data=result, meta=build_meta(request))

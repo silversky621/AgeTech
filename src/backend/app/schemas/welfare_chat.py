@@ -87,7 +87,7 @@ class WelfareChatSource(ContractModel):
 
 
 class WelfareChatResult(ChatAnswer):
-    provider: Literal["NVIDIA", "references"]
+    provider: Literal["Gemini", "references"]
     model: str | None = None
     answer_status: Literal["generated", "references_only", "no_evidence"]
     evidence_status: Literal["ok", "weak", "none"]
