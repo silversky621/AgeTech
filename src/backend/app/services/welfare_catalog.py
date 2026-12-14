@@ -10,16 +10,14 @@ from sqlalchemy import and_, or_, select
 
 from app.models import WelfareRevision, WelfareService
 from app.schemas.catalog import WelfareRecord
+from app.services.welfare_age import read_age
 
-RULES_VERSION = "welfare-candidates-v2"
-_AGE_BAND = re.compile(
-    r"(?:만\s*)?(\d{1,3})\s*(?:세\s*)?(?:이상\s*)?"
-    r"(?:[~～∼–-]|부터)\s*(?:만\s*)?(\d{1,3})\s*세\s*(이하|미만|까지)?"
-)
-_AGE_BOUND = re.compile(r"(?:만\s*)?(\d{1,3})\s*세\s*(이상|초과|이하|미만)")
-_ANY_AGE = re.compile(r"전\s*연령|모든\s*연령|(?:연령|나이)\s*(?:제한\s*)?(?:없|무관)")
+RULES_VERSION = "welfare-candidates-v3"
 _STORE_SUPPORT = re.compile(r"경로\s*우대\s*업소.*(?:보상|지원)")
 _OLDER_ADULT = 65
+# Source life-stage tags carry no published age range; trust "중장년" only for
+# ages it unambiguously covers.
+_MIDDLE_AGE = range(40, 65)
 _ALONE = re.compile(r"독거|홀로|1\s*인\s*가구|일인\s*가구")
 
 
@@ -136,34 +134,6 @@ def matching_services(rows, region: str | None, district: str | None, as_of: dat
     return [], [(candidate.row, "", candidate.scope) for candidate in current]
 
 
-def _age_match(target: str, age: int) -> tuple[bool | None, str | None]:
-    """Use a single readable rule; several unrelated ages may refer to other people."""
-    bands = list(_AGE_BAND.finditer(target))
-    rest = _AGE_BAND.sub(" ", target)
-    bounds = list(_AGE_BOUND.finditer(rest))
-    if len(bands) == 1 and not bounds:
-        band = bands[0]
-        low, high = int(band[1]), int(band[2])
-        if band[3] == "미만":
-            high -= 1
-        if 0 <= low <= high <= 120:
-            return low <= age <= high, band[0]
-    if not bands and len(bounds) == 1:
-        bound = bounds[0]
-        number = int(bound[1])
-        if 0 <= number <= 120:
-            fits = {
-                "이상": age >= number,
-                "초과": age > number,
-                "이하": age <= number,
-                "미만": age < number,
-            }
-            return fits[bound[2]], bound[0]
-    if not bands and not bounds and (all_ages := _ANY_AGE.search(target)):
-        return True, all_ages[0]
-    return None, None
-
-
 def recommend_services(matches, age: int, lives_alone: bool | None):
     ranked = []
     for row, region_reason, region_scope in matches:
@@ -172,18 +142,34 @@ def recommend_services(matches, age: int, lives_alone: bool | None):
             continue
         reasons = [region_reason]
         score = 0
-        fits_age, age_cue = _age_match(revision.target_text, age)
-        if fits_age is False:
+        age_rule = read_age(revision.target_text, revision.title, age)
+        # Hide only when the text clearly states the applicant's age and it does
+        # not match; an unclear age condition stays visible with a note.
+        if age_rule.certain and age_rule.fits is False:
             continue
+        stages = (revision.normalized or {}).get("life_stages") or []
         # The ingested catalog is tagged as older-adult services. For other ages,
-        # require affirmative age evidence before showing a candidate.
-        if age < _OLDER_ADULT and fits_age is not True:
+        # require age evidence or a matching source life-stage tag.
+        if age < _OLDER_ADULT and not (
+            age_rule.fits or (age in _MIDDLE_AGE and "중장년" in stages)
+        ):
             continue
-        if fits_age and age_cue:
+        if age_rule.certain and age_rule.cue:
             reasons.append(
-                f"지원 대상 원문에 ‘{age_cue}’ 안내가 있어요. 세부 조건을 확인해 주세요."
+                f"지원 대상 원문에 ‘{age_rule.cue}’ 안내가 있어요. 세부 조건을 확인해 주세요."
             )
             score += 1
+        elif age_rule.cue:
+            reasons.append(
+                f"지원 대상 원문에 나이 조건(‘{age_rule.cue}’)이 있어요. "
+                "본인에게 해당하는지 확인해 주세요."
+            )
+            if not age_rule.fits:
+                score -= 1
+        elif age < _OLDER_ADULT:
+            reasons.append(
+                "복지로에서 중장년 대상으로도 분류된 사업이에요. 세부 조건을 확인해 주세요."
+            )
         if lives_alone is True and _ALONE.search(
             f"{revision.title} {revision.target_text}"
         ):
