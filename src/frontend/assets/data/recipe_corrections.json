@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-04",
+  "verified_by": "Codex",
+  "corrections": [
+    {
+      "source_id": "33",
+      "recipe_name": "사과 새우 북엇국",
+      "field": "MANUAL01",
+      "expected_value": "",
+      "value": "1. 북어채를 잘게 손으로 찢어 찬물에 헹구어 준비한다.",
+      "kind": "official_source",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=33",
+      "reference_url": "https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01",
+      "reason": "공식 상세 조리법과 COOKRCP01 데이터 활용 표의 1단계를 대조해 복구",
+      "source_document_sha256": "c55ae2e2a05fd6fe6300259b3c40643600cf6c6da4ab998fb463aeb6379c8cb9"
+    },
+    {
+      "source_id": "33",
+      "recipe_name": "사과 새우 북엇국",
+      "field": "MANUAL04",
+      "expected_value": "",
+      "value": "4. 사과를 넣어 북어의 씁쓸한 맛을 없앤다.",
+      "kind": "official_source",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=33",
+      "reference_url": "https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01",
+      "reason": "공식 상세 조리법과 COOKRCP01 데이터 활용 표의 4단계를 대조해 복구",
+      "source_document_sha256": "c55ae2e2a05fd6fe6300259b3c40643600cf6c6da4ab998fb463aeb6379c8cb9"
+    },
+    {
+      "source_id": "36",
+      "recipe_name": "저염 된장으로 맛을 낸 황태해장국",
+      "field": "MANUAL01",
+      "expected_value": "",
+      "value": "1. 황태는 손질하여 물에 헹궈 건져 놓는다.",
+      "kind": "official_source",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=36",
+      "reference_url": "https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01",
+      "reason": "공식 상세 조리법과 COOKRCP01 데이터 활용 표의 1단계를 대조해 복구",
+      "source_document_sha256": "dbf9b625b413e105e37e5e147327a6ecdd9d7f5da674afc32e0b32fa47a355fa"
+    },
+    {
+      "source_id": "36",
+      "recipe_name": "저염 된장으로 맛을 낸 황태해장국",
+      "field": "MANUAL02",
+      "expected_value": "",
+      "value": "2. 콩나물은 다듬어 씻고 청양고추는 어슷썰기 한다.",
+      "kind": "official_source",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=36",
+      "reference_url": "https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01",
+      "reason": "공식 상세 조리법과 COOKRCP01 데이터 활용 표의 2단계를 대조해 복구",
+      "source_document_sha256": "dbf9b625b413e105e37e5e147327a6ecdd9d7f5da674afc32e0b32fa47a355fa"
+    },
+    {
+      "source_id": "642",
+      "recipe_name": "훈제오리가슴살크러스트",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "오리고기(훈제오리 가슴살, 150g), 로즈마리(2g), 오렌지(1개),\n새송이버섯(1개), 파슬리(5g), 땅콩(50g), 올리브오일(20g),\n유자청(20g), 후춧가루(0.5g",
+      "value": "오리고기(훈제오리 가슴살, 150g), 로즈마리(2g), 오렌지(1개),\n새송이버섯(1개), 파슬리(5g), 땅콩(50g), 올리브오일(20g),\n유자청(20g), 후춧가루(0.5g)",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=642",
+      "reason": "Close one unmatched terminal parenthesis; original ingredient names and quantities are unchanged.",
+      "source_document_sha256": "02da94591db47ab3e2ce80a08268c059572349a661378db18abee4e26a59681f"
+    },
+    {
+      "source_id": "276",
+      "recipe_name": "맑은부대찌개",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "재료 느타리버섯(10g), 두부(50g), 콩나물(10g)\n배추(40g), 미나리(20g), 돼지고기(50g)\n쇠고기(50g), 불린 당면(10g), 조랭이떡(30g)\n다시마육수 다시마(3g), 양파(30g), 대파(20g)\n무(30g), 마른 고추(5g)\n고기완자양념 생강즙(2g), 다진 파(10g)\n다진 마늘(5g), 후춧가루(0.1g), 소금(0.1g",
+      "value": "재료 느타리버섯(10g), 두부(50g), 콩나물(10g)\n배추(40g), 미나리(20g), 돼지고기(50g)\n쇠고기(50g), 불린 당면(10g), 조랭이떡(30g)\n다시마육수 다시마(3g), 양파(30g), 대파(20g)\n무(30g), 마른 고추(5g)\n고기완자양념 생강즙(2g), 다진 파(10g)\n다진 마늘(5g), 후춧가루(0.1g), 소금(0.1g)",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=276",
+      "reason": "Close one unmatched terminal parenthesis; original ingredient names and quantities are unchanged.",
+      "source_document_sha256": "ba06fdf85da8513717a5f55478c22809830a0725510d6b96dc2051c1e12f6330"
+    },
+    {
+      "source_id": "981",
+      "recipe_name": "치킨 버거 스테이크",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "닭가슴살 80g, 빵가루 5g, 차이브 2g, 바질 1g, 파슬리 1g, 소금적당량, 후추적당량[양송이 속양파다진것 10g, 버터적당량, 양송이 30g, 빵가루 5g, 생크림 적당량",
+      "value": "닭가슴살 80g, 빵가루 5g, 차이브 2g, 바질 1g, 파슬리 1g, 소금적당량, 후추적당량[양송이 속]양파다진것 10g, 버터적당량, 양송이 30g, 빵가루 5g, 생크림 적당량",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=981",
+      "reason": "구획 제목 '[양송이 속'에 닫는 대괄호 하나만 넣음 — 공식 상세에도 같은 표기 오류. 조리 1·2단계(양파를 곱게 다져 버터에 볶다가 양송이를 넣음)로 '양파다진것 10g'부터가 양송이 속 재료임을 확인했고, 재료 이름·분량은 그대로다.",
+      "source_document_sha256": "09f21aa1afe8b7e7957e03c8ad114bc81a014bb21392d2690a91d730f11d8020",
+      "verified_at": "2026-11-14",
+      "verified_by": "최재영"
+    },
+    {
+      "source_id": "485",
+      "recipe_name": "유자등갈비구이",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "등갈비(150g), 월계수잎(2g), 생강(10g), 통후추(3g)\n식용유(10g), 마늘(20g)m 적양배추(20g), 양파(20g)\n당근(20g)\n- 소스 : 유자청(30g), 사과(20g), 밤(10g), 생크림(10g)\n설탕(10g), 소금(0.2g), 식초(10g)",
+      "value": "등갈비(150g), 월계수잎(2g), 생강(10g), 통후추(3g)\n식용유(10g), 마늘(20g), 적양배추(20g), 양파(20g)\n당근(20g)\n- 소스 : 유자청(30g), 사과(20g), 밤(10g), 생크림(10g)\n설탕(10g), 소금(0.2g), 식초(10g)",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=485",
+      "reason": "재료 사이 쉼표 자리에 잘못 친 'm' 한 글자를 쉼표로 — 공식 상세에도 같은 표기 오류. 조리 2단계(적양배추와 당근, 양파를 채 썰어)로 적양배추 20g이 따로 쓰이는 재료임을 확인했고, 재료 이름·분량은 그대로다.",
+      "source_document_sha256": "e1aa51733f9cd3655c13ec7d1c92e0b859d2115fe00622c8662611f763360eb6",
+      "verified_at": "2026-11-17",
+      "verified_by": "최재영"
+    },
+    {
+      "source_id": "523",
+      "recipe_name": "배추만두탕",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "배추(100g), 미나리(20g), 두부((30g), 부추(20g)\n표고버섯(20g), 느타리(20g), 소고기(30g), 저염간장(10g)\n대파(10g), 마늘(10g), 참기름(10g), 통깨(3g)\n후춧가루(0.05g)\n- 육수 : 양지육(50g), 무(30g), 마늘(10g), 저염간장(10g)",
+      "value": "배추(100g), 미나리(20g), 두부(30g), 부추(20g)\n표고버섯(20g), 느타리(20g), 소고기(30g), 저염간장(10g)\n대파(10g), 마늘(10g), 참기름(10g), 통깨(3g)\n후춧가루(0.05g)\n- 육수 : 양지육(50g), 무(30g), 마늘(10g), 저염간장(10g)",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=523",
+      "reason": "여는 괄호가 둘('두부((30g)')이라 뒤의 '부추(20g)'까지 두부의 분량 글자로 붙던 것 — 여분 여는 괄호 하나만 뺌. 공식 상세에도 같은 표기 오류. 조리 3·4단계(두부는 물기를 짜고, 부추는 송송 썰어 만두속)로 두 재료임을 확인했고, 재료 이름·분량은 그대로다.",
+      "source_document_sha256": "a75cc483f7cb86d46a947adcb34e815e0e2a4796160b6cb3452358dc215190f9",
+      "verified_at": "2026-11-17",
+      "verified_by": "최재영"
+    },
+    {
+      "source_id": "781",
+      "recipe_name": "갯벌의 여왕 모시조개의 달콤한 유혹",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "바지락(모시조개( 200g(30개), 양파 15g(2*4cm), 마늘 10g(2쪽), 마른 홍고추 1g(1/5개), 올리브유 15g(1큰술), 호이트와인 15ml(1큰술), 쳥양고추 3g(1/3개), 저염치즈 10g(2작은술), 후추 약간, 바질 약간",
+      "value": "바지락(모시조개) 200g(30개), 양파 15g(2*4cm), 마늘 10g(2쪽), 마른 홍고추 1g(1/5개), 올리브유 15g(1큰술), 호이트와인 15ml(1큰술), 쳥양고추 3g(1/3개), 저염치즈 10g(2작은술), 후추 약간, 바질 약간",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=781",
+      "reason": "'모시조개' 뒤 괄호가 닫히지 않고 여는 괄호로 적혀('바지락(모시조개( 200g') 나머지 재료 8개가 바지락의 분량 글자로 붙던 것 — 그 괄호 하나를 닫는 괄호로. 공식 상세에도 같은 표기 오류. 조리 1~6단계(양파·청양고추·마늘·마른 홍고추·올리브오일·화이트와인·저염치즈·후추·바질)로 모두 따로 쓰이는 재료임을 확인했고, 재료 이름·분량은 그대로다.",
+      "source_document_sha256": "b064ac5e3a146272f85608efbe96064360635050e140d335fa8428af76e4e3b0",
+      "verified_at": "2026-11-17",
+      "verified_by": "최재영"
+    },
+    {
+      "source_id": "774",
+      "recipe_name": "봄주먹밥",
+      "field": "RCP_PARTS_DTLS",
+      "expected_value": "재료 1인분 봄동 10g, 깻잎 6g, 낙지다리 6g, 참기름 3g 두릎 8g, 올리브유 4g, 미나리 3g 주먹밥 데친꼬막살 12g, 올리브유 4g, 밥 100g, 참깨 3g 두부강된장 참기름 10g, 다진양파 14g, 다진당근 14g, 다진애호박 14g, 물 150g, 된장 14g, 고춧가루 4g, 다진마늘 4g, 붉은고추 4g",
+      "value": "재료 1인분 봄동 10g, 깻잎 6g, 낙지다리 6g, 참기름 3g 두릎 8g, 올리브유 4g, 미나리 3g 주먹밥: 데친꼬막살 12g, 올리브유 4g, 밥 100g, 참깨 3g 두부강된장: 참기름 10g, 다진양파 14g, 다진당근 14g, 다진애호박 14g, 물 150g, 된장 14g, 고춧가루 4g, 다진마늘 4g, 붉은고추 4g",
+      "kind": "format_only",
+      "source_url": "https://www.foodsafetykorea.go.kr/portal/cookrcp/cookrcpInfoDtl.do?menu_grp=MENU_NEW03&menu_no=3608&rcp_seq=774",
+      "reason": "구획 이름 '주먹밥'·'두부강된장'이 쌍점 없이 재료 사이에 적혀('미나리 3g 주먹밥 데친꼬막살 12g', '참깨 3g 두부강된장 참기름 10g') 재료 이름이 '주먹밥 데친꼬막살'·'두부강된장 참기름'으로 읽히던 것 — 두 구획 이름 뒤에 쌍점만 넣음. 공식 상세에도 같은 표기. 조리 2단계(데친 꼬막살을 올리브유로 양념한 밥에 참깨와 버무려 주먹밥)와 5단계(참기름을 두르고 양파·당근·애호박을 볶아 두부강된장)로 두 구획임을 확인했고, 재료 이름·분량은 그대로다.",
+      "source_document_sha256": "ddb9138faf0d46ce5a6f1d381063a7d17fa37263266ff9f6c054499c0b0d86b3",
+      "verified_at": "2026-11-17",
+      "verified_by": "최재영"
+    }
+  ]
+}

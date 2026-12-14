@@ -1,0 +1,1321 @@
+{
+ "description": "출처 있는 무게(unit_weights.json)가 없을 때 쓰는 g 추정. g 환산 상태 'estimated'로 남고 근거 문장에 출처를 적는다 — agetech_data.nutrition.estimates 참고.",
+ "sources": {
+  "recipe_usage": "식약처 조리식품 레시피 DB(COOKRCP01) 2026-11-13 수집본 1,156건에서 같은 재료를 g으로 적은 줄의 분포 — 약간·조금·소량·한꼬집 = 25% 지점과 중앙값의 절반 중 작은 값, 적당량·적당히·넉넉히·기호에 따라·취향껏 = 중앙값(줄 5개 이상). `python -m agetech_data.nutrition.estimates --write`로 만든 값을 고정",
+  "recipe_pairs": "같은 레시피 DB 원문에 개수(줌·장·cm 포함)와 g이 함께 적힌 줄(예: '청양고추 1개(10g)', '미나리(⅓줌=50g)')의 1단위 무게 중앙값",
+  "usda_fdc_sr": "USDA FoodData Central(SR Legacy) 분량 무게 — 눈대중량 DB에 없는 수입 과일·채소·서양식 재료와 낱알·잎 무게에 씀",
+  "khidi_2007_portion": "한국보건산업진흥원 2007 「눈대중량의 부피 및 중량 환산 DB」 별첨 1(KISTI ScienceON TRKO201100002804) — unit_weights.json 과 같은 자료, 크기를 골라 쓴 값",
+  "mfds_nq_elderly": "식약처 「노인 영양지수 교육자료」(2023)의 달걀 1개 60 g — 노른자·흰자는 달걀 가식부 비율(노른자 약 30%, 흰자 약 58%)로 나눔",
+  "frying_oil_db_pairs": "식약처 식품영양성분DB(03) 원재료성에서 같은 식품의 '생것'과 '튀긴것' 10쌍(닭고기 가슴·날개·다리·살코기, 민어·가리비·꽃새우 빵가루 튀김, 오징어 등): 튀긴 것 100 g당 지방이 생것보다 중앙값 8.95 g 많음",
+  "estimate": "측정·표기 자료를 찾지 못해 흔한 크기로 어림한 값 — 근거 문장에 어림 근거와 찾아본 자료를 적음",
+  "product_label": "식자재·식품 몰 제품 규격 표기(식봄 foodspring.co.kr·컬리·해외 몰) — 제품명·규격에 적힌 낱개 무게·개수, URL과 확인일을 evidence에 적음",
+  "literature": "학술지 논문의 측정값 — 논문명·학술지·연도·URL을 evidence에 적음"
+ },
+ "frying_oil": {
+  "ratio": 0.09,
+  "source": "frying_oil_db_pairs",
+  "rule": "튀김기름(매핑표 frying_oil)의 먹는 양 = 같은 레시피에서 물·튀김기름·먹지 않는 재료를 뺀, g을 아는 재료 무게 × 0.09 (원문 기름 양을 넘지 않음)"
+ },
+ "qualitative": {
+  "계피가루": {
+   "small": 0.25,
+   "normal": 1.5,
+   "n": 14
+  },
+  "고추기름": {
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 9
+  },
+  "국간장": {
+   "small": 1.0,
+   "normal": 2.0,
+   "n": 19
+  },
+  "김": {
+   "small": 2.0,
+   "normal": 4.5,
+   "n": 12
+  },
+  "날콩가루": {
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 5
+  },
+  "다시마": {
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 66
+  },
+  "달걀물": {
+   "small": 2.5,
+   "normal": 5.0,
+   "n": 5
+  },
+  "무순": {
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 14
+  },
+  "무염버터": {
+   "small": 8.8,
+   "normal": 17.5,
+   "n": 12
+  },
+  "물": {
+   "small": 15.0,
+   "normal": 70.0,
+   "n": 183
+  },
+  "물전분": {
+   "small": 3.0,
+   "normal": 6.0,
+   "n": 11
+  },
+  "밀가루": {
+   "small": 7.0,
+   "normal": 20.0,
+   "n": 111
+  },
+  "바지락": {
+   "small": 10.0,
+   "normal": 30.0,
+   "n": 15
+  },
+  "바질": {
+   "small": 1.2,
+   "normal": 3.0,
+   "n": 24
+  },
+  "배": {
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 55
+  },
+  "버터": {
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 104
+  },
+  "새우젓": {
+   "small": 0.5,
+   "normal": 1.2,
+   "n": 6
+  },
+  "생크림": {
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 81
+  },
+  "설탕": {
+   "small": 2.5,
+   "normal": 10.0,
+   "n": 283
+  },
+  "소금": {
+   "small": 0.2,
+   "normal": 0.4,
+   "n": 325
+  },
+  "시금치": {
+   "small": 10.0,
+   "normal": 25.0,
+   "n": 62
+  },
+  "식용꽃": {
+   "small": 5.0,
+   "normal": 15.0,
+   "n": 6
+  },
+  "식용유": {
+   "small": 2.5,
+   "normal": 5.0,
+   "n": 122
+  },
+  "식초": {
+   "small": 2.0,
+   "normal": 10.0,
+   "n": 176
+  },
+  "어린잎채소": {
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 10
+  },
+  "올리브유": {
+   "small": 4.0,
+   "normal": 10.0,
+   "n": 67
+  },
+  "육수": {
+   "small": 50.0,
+   "normal": 100.0,
+   "n": 26
+  },
+  "참기름": {
+   "small": 1.0,
+   "normal": 3.0,
+   "n": 184
+  },
+  "참깨": {
+   "small": 1.0,
+   "normal": 3.0,
+   "n": 33
+  },
+  "치커리": {
+   "small": 6.2,
+   "normal": 12.5,
+   "n": 12
+  },
+  "통깨": {
+   "small": 0.5,
+   "normal": 2.0,
+   "n": 84
+  },
+  "통후추": {
+   "small": 1.0,
+   "normal": 2.0,
+   "n": 22
+  },
+  "파슬리가루": {
+   "small": 0.3,
+   "normal": 1.0,
+   "n": 22
+  },
+  "파슬리다진것": {
+   "small": 1.0,
+   "normal": 2.0,
+   "n": 8
+  },
+  "파프리카가루": {
+   "small": 1.0,
+   "normal": 2.5,
+   "n": 6
+  },
+  "팽이버섯": {
+   "small": 5.0,
+   "normal": 20.0,
+   "n": 36
+  },
+  "후추": {
+   "small": 0.25,
+   "normal": 1.0,
+   "n": 64
+  },
+  "후춧가루": {
+   "small": 0.02,
+   "normal": 0.1,
+   "n": 174
+  },
+  "흰후추": {
+   "small": 0.5,
+   "normal": 1.0,
+   "n": 39
+  },
+  "흰후춧가루": {
+   "small": 0.05,
+   "normal": 0.1,
+   "n": 5
+  }
+ },
+ "count_units": [
+  {
+   "ingredient": "레몬",
+   "unit": "개",
+   "grams": 58,
+   "source": "usda_fdc_sr",
+   "evidence": "Lemons, raw, without peel: 1 fruit (2-1/8\" dia) = 58 g"
+  },
+  {
+   "ingredient": "라임",
+   "unit": "개",
+   "grams": 67,
+   "source": "usda_fdc_sr",
+   "evidence": "Limes, raw: 1 fruit (2\" dia) = 67 g"
+  },
+  {
+   "ingredient": "아보카도",
+   "unit": "개",
+   "grams": 136,
+   "source": "usda_fdc_sr",
+   "evidence": "Avocados, raw, California(국내 수입 대부분 하스 품종): 1 fruit, without skin and seed = 136 g"
+  },
+  {
+   "ingredient": "자몽",
+   "unit": "개",
+   "grams": 246,
+   "source": "usda_fdc_sr",
+   "evidence": "Grapefruit, raw, pink and red: 1/2 fruit = 123 g → 1개 246 g"
+  },
+  {
+   "ingredient": "망고",
+   "unit": "개",
+   "grams": 207,
+   "source": "usda_fdc_sr",
+   "evidence": "Mangos, raw: 1 fruit without refuse = 207 g"
+  },
+  {
+   "ingredient": "아스파라거스",
+   "unit": "개",
+   "grams": 16,
+   "source": "usda_fdc_sr",
+   "evidence": "Asparagus, raw: 1 spear, medium (5-1/4\" to 7\" long) = 16 g"
+  },
+  {
+   "ingredient": "아스파라거스",
+   "unit": "줄기",
+   "grams": 16,
+   "source": "usda_fdc_sr",
+   "evidence": "Asparagus, raw: 1 spear, medium = 16 g"
+  },
+  {
+   "ingredient": "샐러리",
+   "unit": "개",
+   "grams": 40,
+   "source": "usda_fdc_sr",
+   "evidence": "Celery, raw: 1 stalk, medium (7-1/2\" to 8\" long) = 40 g"
+  },
+  {
+   "ingredient": "셀러리",
+   "unit": "개",
+   "grams": 40,
+   "source": "usda_fdc_sr",
+   "evidence": "Celery, raw: 1 stalk, medium = 40 g"
+  },
+  {
+   "ingredient": "샐러리",
+   "unit": "줄기",
+   "grams": 40,
+   "source": "usda_fdc_sr",
+   "evidence": "Celery, raw: 1 stalk, medium = 40 g"
+  },
+  {
+   "ingredient": "관자",
+   "unit": "개",
+   "grams": 15,
+   "source": "usda_fdc_sr",
+   "evidence": "Mollusks, scallop, raw: 2 large = 30 g → 큰 것 1개 15 g"
+  },
+  {
+   "ingredient": "파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "노랑파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "노란 파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "빨간 파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "빨강 파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "홍파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "황파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "청파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "주황파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "적파프리카",
+   "unit": "개",
+   "grams": 164,
+   "source": "usda_fdc_sr",
+   "evidence": "Peppers, sweet, red, raw: 1 large = 164 g(국산 파프리카는 큰 편이라 '큰 것')"
+  },
+  {
+   "ingredient": "새우",
+   "unit": "마리",
+   "grams": 22,
+   "source": "khidi_2007_portion",
+   "evidence": "크기 미기재 → 중하 '중' 1마리 가식부 22.0 g(대하 대 47.0 g·중하 소 12.0 g 사이)"
+  },
+  {
+   "ingredient": "대하",
+   "unit": "마리",
+   "grams": 47,
+   "source": "khidi_2007_portion",
+   "evidence": "대하 '대' 1마리 가식부 47.0 g"
+  },
+  {
+   "ingredient": "칵테일새우",
+   "unit": "마리",
+   "grams": 3.5,
+   "source": "recipe_pairs",
+   "evidence": "레시피 원천 예의 칵테일새우 1마리 3~4 g"
+  },
+  {
+   "ingredient": "청양고추",
+   "unit": "개",
+   "grams": 10,
+   "source": "recipe_pairs",
+   "evidence": "원문 '청양고추 1개(10g)' 등 5줄의 중앙값 10 g"
+  },
+  {
+   "ingredient": "감자",
+   "unit": "개",
+   "grams": 130,
+   "source": "recipe_pairs",
+   "evidence": "원문 '감자 1개(160g)'·'(100g)' 2줄의 중앙값 130 g"
+  },
+  {
+   "ingredient": "호두",
+   "unit": "알",
+   "grams": 6,
+   "source": "recipe_pairs",
+   "evidence": "원문 '호두 1알(6g)'"
+  },
+  {
+   "ingredient": "삶은달걀",
+   "unit": "개",
+   "grams": 60,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g"
+  },
+  {
+   "ingredient": "달걀노른자",
+   "unit": "개",
+   "grams": 18,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g × 노른자 약 30%"
+  },
+  {
+   "ingredient": "계란노른자",
+   "unit": "개",
+   "grams": 18,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g × 노른자 약 30%"
+  },
+  {
+   "ingredient": "달걀흰자",
+   "unit": "개",
+   "grams": 35,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g × 흰자 약 58%"
+  },
+  {
+   "ingredient": "계란흰자",
+   "unit": "개",
+   "grams": 35,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g × 흰자 약 58%"
+  },
+  {
+   "ingredient": "통후추",
+   "unit": "알",
+   "grams": 0.05,
+   "source": "literature",
+   "evidence": "[같은 식품] 후추 11품종 건조 열매 100알 무게 평균 5.44 g(4.02~6.43 g) → 1알 0.054 g — Pannaga TS 등, Journal of Pharmacognosy and Phytochemistry 2021;10(1):1497-1500 표 2, https://www.phytojournal.com/archives/2021/vol10issue1/PartU/10-1-209-756.pdf"
+  },
+  {
+   "ingredient": "판젤라틴",
+   "unit": "장",
+   "grams": 2.0,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 '[Haodong]판젤라틴 골드 1kg(500장)' → 1장 2.0 g(https://www.foodspring.co.kr/goods/detail/1168938, 2026-11-17 확인). 같은 몰 '루프 판젤라틴(12장) 20g'은 1장 1.7 g(goods/detail/1157455)"
+  },
+  {
+   "ingredient": "배춧잎",
+   "unit": "장",
+   "grams": 74.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 알배추(6158) 낱장 '중' 1장 74.0 g(별첨 96쪽) — 통배추 낱장 행이 없어 속이 찬 작은 배추 값"
+  },
+  {
+   "ingredient": "배추잎",
+   "unit": "장",
+   "grams": 74.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 알배추(6158) 낱장 '중' 1장 74.0 g(별첨 96쪽, '배춧잎'과 같음)"
+  },
+  {
+   "ingredient": "배추",
+   "unit": "장",
+   "grams": 74.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 알배추(6158) 낱장 '중' 1장 74.0 g(별첨 96쪽, '배춧잎'과 같음)"
+  },
+  {
+   "ingredient": "케일",
+   "unit": "장",
+   "grams": 5.0,
+   "source": "recipe_pairs",
+   "evidence": "원문 '케일 15g(3장)'·'보라로즈케일 15g(3장)'·'흰로즈케일 15g(3장)'(85) → 1장 5 g"
+  },
+  {
+   "ingredient": "건포도",
+   "unit": "알",
+   "grams": 0.52,
+   "source": "usda_fdc_sr",
+   "evidence": "[같은 식품] FDC 168165 'Raisins, dark, seedless': 50 raisins = 26 g → 1알 0.52 g"
+  },
+  {
+   "ingredient": "바질",
+   "unit": "장",
+   "grams": 0.4,
+   "source": "recipe_pairs",
+   "evidence": "원문 '바질 5장(2g)'(3770) → 1장 0.4 g(USDA FDC 172232 'Basil, fresh' 5 leaves = 2.5 g 와 비슷)"
+  },
+  {
+   "ingredient": "바질",
+   "unit": "잎",
+   "grams": 0.4,
+   "source": "recipe_pairs",
+   "evidence": "원문 '바질 5장(2g)'(3770) → 1잎 0.4 g"
+  },
+  {
+   "ingredient": "바질잎",
+   "unit": "장",
+   "grams": 0.4,
+   "source": "recipe_pairs",
+   "evidence": "원문 '바질 5장(2g)'(3770) → 1장 0.4 g"
+  },
+  {
+   "ingredient": "라이스페이퍼",
+   "unit": "장",
+   "grams": 10.7,
+   "source": "product_label",
+   "evidence": "[같은 식품] 22 cm 제품 표기 둘의 평균: Kim Phat 'Rice Paper 22 cm 400 g' 영양표시 'per 1 sheet (13 g)'(https://voila.ca/products/986987EA/details), 'Rice paper, medium, Ø 22cm, 400g, 48 sheets' → 8.3 g(https://gourmet-versand.com/en/article3068/rice-paper-medium-22cm-400g-48-sheets.html), 2026-11-17 확인",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "다시마",
+   "unit": "장",
+   "grams": 1.3,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 다시마(말린것, 12018) 절단 4×4 cm 6조각 5.0 g → 1조각 0.83 g(별첨 141쪽), 레시피에 적힌 5×5 cm 로 넓이 비례 0.83 × 25/16 = 1.3 g"
+  },
+  {
+   "ingredient": "건고추",
+   "unit": "개",
+   "grams": 3.1,
+   "source": "khidi_2007_portion",
+   "evidence": "[계산] 홍고추(6028) 1개 가식부 11.9 g(별첨 88쪽) × 고형분 비 (100−77.4)/(100−13.6) — 식품DB '고추, 빨간색, 생것' 수분 77.4%, '말린것' 13.6%"
+  },
+  {
+   "ingredient": "건두부",
+   "unit": "장",
+   "grams": 13,
+   "source": "estimate",
+   "evidence": "[계산] 얇은 건두부(포두부) 1장 약 13 g — 국내 제품은 무게만 있고 장 수 표기가 없어(식봄·컬리·홈앤쇼핑 포두부 100 g~1 kg) 두 값의 가운데로 잡음: ① 같은 얇은 두부 판(千張·豆腐皮) 해외 제품 표기 承新千張 90 g/25장(19×20 cm) → 3.6 g(https://shop.foodieat.tw/products/%E6%89%BF%E6%96%B0%E5%8D%83%E5%BC%B5), 裕庆堂 蝉翼豆腐皮 200 g 약 30장 → 6.7 g(https://www.jd.com/chanpin/472419.html) — 아주 얇은 종류라 하한, ② 이 재료를 쓰는 레시피(3282 어린잎채소 건두부말이, 10장)의 원문 영양을 단백질·나트륨 비율로 거꾸로 맞추면 10장 191~196 g → 1장 약 19 g(지방·탄수화물로는 안 맞아 단독으로 쓰지 않음). 6.7 g과 19 g의 가운데 13 g. 두꺼운 동북식 干豆腐 장당 50~60 g(百度健康 AI 요약, 측정 출처 없음)은 10장이면 한 사람 250 g이라 이 레시피와 맞지 않아 뺌. 2026-11-17 확인"
+  },
+  {
+   "ingredient": "김치",
+   "unit": "포기",
+   "grams": 3000,
+   "source": "product_label",
+   "evidence": "[같은 식품] 컬리 '[Kurly's] 시원한 배추김치 1.5kg' 중량 '1박스, 1/2포기(1.5 Kg)' → 1포기 3.0 kg(https://www.kurly.com/goods/5063827, 2026-11-17 확인)",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "묵은지",
+   "unit": "포기",
+   "grams": 3000,
+   "source": "product_label",
+   "evidence": "[같은 식품] 배추김치 1/2포기 1.5 kg(컬리 https://www.kurly.com/goods/5063827, '김치'와 같음)",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "녹차",
+   "unit": "개",
+   "grams": 1.2,
+   "source": "product_label",
+   "evidence": "[같은 식품] 코스트코 '녹차원 유기농 순수녹차 1.2g x 50티백 x 4' → 티백 1개 1.2 g(https://www.costco.co.kr/Food/CoffeeTeaDrink/Tea/Nokchawon-Organic-Green-Tea-12g-x-50T-x-4/p/614319, 2026-11-17 확인)"
+  },
+  {
+   "ingredient": "느타리버섯",
+   "unit": "줌",
+   "grams": 60,
+   "source": "recipe_pairs",
+   "evidence": "[가까운 식품] 같은 레시피 DB 채소 1줌 짝 5개(미나리 ⅓줌=50g·방아잎 ⅓줌=30g·꽈리고추 2줌=100g·시금치 1줌=60g·콩나물 1줌=20g → 150·90·50·60·20 g)의 중앙값 60 g — 느타리 짝 없음"
+  },
+  {
+   "ingredient": "미나리",
+   "unit": "줌",
+   "grams": 150,
+   "source": "recipe_pairs",
+   "evidence": "[같은 식품] 원문 '미나리(⅓줌=50g)'(3265) → 1줌 150 g"
+  },
+  {
+   "ingredient": "숙주",
+   "unit": "줌",
+   "grams": 20,
+   "source": "recipe_pairs",
+   "evidence": "[가까운 식품] 원문 '콩나물(1줌=20g)'(3288) — 같은 콩나물·숙주 싹채소"
+  },
+  {
+   "ingredient": "쑥갓",
+   "unit": "줌",
+   "grams": 60,
+   "source": "recipe_pairs",
+   "evidence": "[가까운 식품] 원문 '시금치(1줌=60g)'(3285) — 같은 잎채소"
+  },
+  {
+   "ingredient": "무순",
+   "unit": "줌",
+   "grams": 20,
+   "source": "recipe_pairs",
+   "evidence": "[가까운 식품] 원문 '콩나물(1줌=20g)'(3288) — 같은 싹채소"
+  },
+  {
+   "ingredient": "무순",
+   "unit": "개",
+   "grams": 0.27,
+   "source": "literature",
+   "evidence": "[같은 식품] 무 새싹 4품종 파종 10일째 1개 생체중 242~284 mg(뿌리 포함) → 평균 0.27 g — Thach 등, Journal of Aridland Agriculture 2025;11:29-33 표 1, doi:10.25081/jaa.2025.v11.9552"
+  },
+  {
+   "ingredient": "달걀물",
+   "unit": "개",
+   "grams": 60,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g('달걀'과 같음)"
+  },
+  {
+   "ingredient": "달걀지단",
+   "unit": "개",
+   "grams": 60,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 분량 60 g"
+  },
+  {
+   "ingredient": "달걀지단",
+   "unit": "장",
+   "grams": 41.9,
+   "source": "mfds_nq_elderly",
+   "evidence": "[계산] 지단 1장 = 달걀 1개 60 g(식약처 노인 영양지수 교육자료)을 부친 것 → 고형분 비 (100−76.7)/(100−66.6)로 수분 감소 반영 — 식품DB '달걀, 생것' 수분 76.7%, '달걀지단' 66.6%"
+  },
+  {
+   "ingredient": "닭봉",
+   "unit": "개",
+   "grams": 30.2,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 '닭봉(45±5g/개_윗날개_껍질있음 1Kg/EA)' 1개 45 g(https://www.foodspring.co.kr/goods/detail/905982, 2026-11-17 확인) × 먹는 살 비율 49.0/73.1 — 눈대중량 DB 닭날개(9032) 1개 73.1 g·가식부 49.0 g(별첨 116쪽)",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "대파",
+   "unit": "cm",
+   "grams": 3.5,
+   "source": "recipe_pairs",
+   "evidence": "원문 '대파 10g(2cm)'(137)·'대파 10g(5cm)'(37) → 1 cm 5 g·2 g 의 중앙값 3.5 g"
+  },
+  {
+   "ingredient": "땅콩호박",
+   "unit": "개",
+   "grams": 679,
+   "source": "product_label",
+   "evidence": "[같은 식품] 'Butternut Avg 900 g'(Woolworths, https://www.woolworths.co.za/prod/_/A-2906818000004, 2026-11-17 확인) × 먹는 부분 비율 794.8/1053.4 — 눈대중량 DB 단호박(6345) 1개 1,053.4 g·가식부 794.8 g(별첨 105쪽)",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "레디쉬",
+   "unit": "개",
+   "grams": 4.5,
+   "source": "usda_fdc_sr",
+   "evidence": "Radishes, raw: 1 medium = 4.5 g"
+  },
+  {
+   "ingredient": "래디시",
+   "unit": "개",
+   "grams": 4.5,
+   "source": "usda_fdc_sr",
+   "evidence": "Radishes, raw: 1 medium = 4.5 g"
+  },
+  {
+   "ingredient": "레몬 제스트",
+   "unit": "개",
+   "grams": 6,
+   "source": "usda_fdc_sr",
+   "evidence": "레몬 1개 껍질 간 것 ≈ 1큰술, Lemon peel, raw: 1 tbsp = 6 g"
+  },
+  {
+   "ingredient": "로메인",
+   "unit": "장",
+   "grams": 10,
+   "source": "usda_fdc_sr",
+   "evidence": "Lettuce, cos or romaine, raw: 1 leaf inner 6 g ~ outer 28 g → 쌈용 약 10 g"
+  },
+  {
+   "ingredient": "로즈메리",
+   "unit": "줄기",
+   "grams": 5.0,
+   "source": "recipe_pairs",
+   "evidence": "원문 '로즈메리(2잎=10g)'(3470) → 1잎(가지) 5 g"
+  },
+  {
+   "ingredient": "타임",
+   "unit": "줄기",
+   "grams": 0.5,
+   "source": "estimate",
+   "evidence": "생타임 1줄기 약 0.5 g — 줄기 무게를 적은 측정·제품 자료를 찾지 못함(USDA 'Thyme, fresh'는 1작은술 0.8 g만, 레시피 DB 짝 없음)"
+  },
+  {
+   "ingredient": "말린 토마토",
+   "unit": "개",
+   "grams": 2,
+   "source": "usda_fdc_sr",
+   "evidence": "Tomatoes, sun-dried: 1 piece = 2 g"
+  },
+  {
+   "ingredient": "말린 방울토마토",
+   "unit": "개",
+   "grams": 1.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[계산] 방울토마토(6328) 1개 9.7 g(별첨 102쪽) × 고형분 비 (100−91.5)/(100−14.6) = 0.97 g — 매핑표 '말린 방울토마토' 수분 환산(생방울토마토 × 10)과 같은 비율"
+  },
+  {
+   "ingredient": "모시조개",
+   "unit": "개",
+   "grams": 2.1,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 바지락(11490) 1개 8.0 g·가식부 2.1 g(별첨 135쪽) — 원문 '바지락(모시조개) 200g(30개)'(781)의 껍데기 포함 1개 6.7 g 과 크기가 비슷"
+  },
+  {
+   "ingredient": "미니 단호박",
+   "unit": "개",
+   "grams": 343,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 '국내산 미니단호박 5kg (10-12입)' → 1개 약 455 g(https://www.foodspring.co.kr/goods/detail/1007469, 2026-11-17 확인) × 먹는 부분 비율 794.8/1053.4(눈대중량 DB 단호박 6345, 별첨 105쪽)",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "흰살생선",
+   "unit": "마리",
+   "grams": 251.8,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 가자미(11018) 생것 '중' 1마리 403.2 g·가식부 251.8 g(별첨 126쪽) — 손질한 흰살생선 1마리의 먹는 살"
+  },
+  {
+   "ingredient": "바게트",
+   "unit": "조각",
+   "grams": 29,
+   "source": "usda_fdc_sr",
+   "evidence": "[가까운 식품] FDC 174911 'Bread, french or vienna, toasted': 1 slice, small = 29 g"
+  },
+  {
+   "ingredient": "바게트",
+   "unit": "개",
+   "grams": 250,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 '선인 바게트빵 250gX12입 냉동' → 1개 250 g(https://www.foodspring.co.kr/goods/detail/959351, 2026-11-17 확인)"
+  },
+  {
+   "ingredient": "블랙올리브",
+   "unit": "알",
+   "grams": 4.4,
+   "source": "usda_fdc_sr",
+   "evidence": "Olives, ripe, canned: 1 large = 4.4 g"
+  },
+  {
+   "ingredient": "블루베리",
+   "unit": "알",
+   "grams": 1.4,
+   "source": "usda_fdc_sr",
+   "evidence": "Blueberries, raw: 50 berries = 68 g"
+  },
+  {
+   "ingredient": "표고버섯",
+   "unit": "장",
+   "grams": 16.4,
+   "source": "khidi_2007_portion",
+   "evidence": "'표고버섯' 1개 16.4 g과 같게(장 = 개)"
+  },
+  {
+   "ingredient": "수란",
+   "unit": "개",
+   "grams": 50,
+   "source": "mfds_nq_elderly",
+   "evidence": "달걀 1개 60 g에서 껍데기(약 10%) 뺀 약 50 g"
+  },
+  {
+   "ingredient": "식용 꽃",
+   "unit": "개",
+   "grams": 0.11,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식용 비올라 제품 규격 'EF Viola 50 ct'·순중량 0.0125 lb(5.7 g) → 1송이 0.11 g(https://www.webstaurantstore.com/documents/specsheets/877san132973_spec_sheet_-_ef_viola_50ct.pdf, 검색 색인 원문)"
+  },
+  {
+   "ingredient": "아몬드",
+   "unit": "개",
+   "grams": 1.2,
+   "source": "usda_fdc_sr",
+   "evidence": "Nuts, almonds: 1 almond = 1.2 g"
+  },
+  {
+   "ingredient": "애플민트잎",
+   "unit": "장",
+   "grams": 0.05,
+   "source": "usda_fdc_sr",
+   "evidence": "Spearmint, fresh: 2 leaves = 0.1 g"
+  },
+  {
+   "ingredient": "양배추",
+   "unit": "장",
+   "grams": 23,
+   "source": "usda_fdc_sr",
+   "evidence": "[같은 식품] FDC 169975 'Cabbage, raw': 1 leaf, medium = 23 g"
+  },
+  {
+   "ingredient": "정향",
+   "unit": "개",
+   "grams": 0.1,
+   "source": "estimate",
+   "evidence": "정향 1개 약 0.1 g — 낱개 무게를 적은 측정·제품 자료를 찾지 못함(USDA는 1작은술 2.1 g만, 레시피 DB 짝 없음)"
+  },
+  {
+   "ingredient": "주키니호박",
+   "unit": "개",
+   "grams": 196,
+   "source": "usda_fdc_sr",
+   "evidence": "Squash, summer, zucchini, raw: 1 medium = 196 g"
+  },
+  {
+   "ingredient": "천도복숭아",
+   "unit": "개",
+   "grams": 142,
+   "source": "usda_fdc_sr",
+   "evidence": "Nectarines, raw: 1 medium = 142 g"
+  },
+  {
+   "ingredient": "청경채",
+   "unit": "개",
+   "grams": 16.3,
+   "source": "recipe_pairs",
+   "evidence": "원문 '청경채 25g(2개)'(210)·'청경채 20g(1개)'(38) → 12.5 g·20 g 의 중앙값"
+  },
+  {
+   "ingredient": "청경채",
+   "unit": "단",
+   "grams": 300,
+   "source": "product_label",
+   "evidence": "[같은 식품] 컬리 청경채 1봉 중량 300 g(https://www.kurly.com/goods/5063699, 검색 결과 표기) — '단' 무게 표기가 없어 시판 1봉 값"
+  },
+  {
+   "ingredient": "청고추",
+   "unit": "개",
+   "grams": 11.1,
+   "source": "khidi_2007_portion",
+   "evidence": "'풋고추' 1개 11.1 g과 같음"
+  },
+  {
+   "ingredient": "치아바타",
+   "unit": "개",
+   "grams": 70,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 치아바타 5종 1개 무게(삼립 화이트 70g×6·사각 60g×8·일반 50g×8, 디보트 80g×5, 구스 80g×5; goods/detail/676669·970451·970381·772628·648610, 2026-11-17 확인)의 중앙값 70 g",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "포카치아빵",
+   "unit": "개",
+   "grams": 160,
+   "source": "product_label",
+   "evidence": "[같은 식품] 컬리 포카치아 4종(히피스 마르게리따 150 g·버섯 크림 170 g·감자 치즈 200 g, 불라트 허브 145 g; goods/1002069313·1002069321·1002069327·1001454214, 2026-11-17 확인)의 중앙값 160 g",
+   "reviewed_by": "최재영",
+   "reviewed_at": "2026-11-14"
+  },
+  {
+   "ingredient": "콜라비",
+   "unit": "개",
+   "grams": 492,
+   "source": "literature",
+   "evidence": "[같은 식품] 콜라비 3품종 비대줄기 1개 생체중 587.5·483.8·405.7 g → 평균 492 g(껍질 포함) — Protected Horticulture and Plant Factory 26(4):297-300(2017), doi:10.12791/KSBEC.2017.26.4.297 (완전제어형 식물공장 적색 콜라비 품종 선발)"
+  },
+  {
+   "ingredient": "토르티야",
+   "unit": "장",
+   "grams": 49,
+   "source": "usda_fdc_sr",
+   "evidence": "Tortillas, ready-to-bake or -fry, flour: 1 tortilla (approx 7-8\" dia) = 49 g"
+  },
+  {
+   "ingredient": "또띠아",
+   "unit": "장",
+   "grams": 49,
+   "source": "usda_fdc_sr",
+   "evidence": "Tortillas, flour: 1 tortilla (approx 7-8\" dia) = 49 g"
+  },
+  {
+   "ingredient": "할라피뇨 피클",
+   "unit": "개",
+   "grams": 2.3,
+   "source": "product_label",
+   "evidence": "[같은 식품] Vlasic 'Hot Jalapeño Pepper Slices' 영양표시 1회 'about 12 slices (28g)' → 1조각 2.3 g(https://www.kroger.com/p/vlasic-deli-style-hot-jalapeno-pepper-slices/0005410000676, 검색 결과 표기)"
+  },
+  {
+   "ingredient": "호박",
+   "unit": "개",
+   "grams": 226.7,
+   "source": "khidi_2007_portion",
+   "evidence": "'애호박' 1개 226.7 g과 같음"
+  },
+  {
+   "ingredient": "흰다리새우",
+   "unit": "마리",
+   "grams": 22,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] '새우' 마리와 같게 — 중하 '중' 1마리 가식부 22.0 g(별첨 138쪽)"
+  },
+  {
+   "ingredient": "크래미",
+   "unit": "줄",
+   "grams": 18,
+   "source": "product_label",
+   "evidence": "[같은 식품] 식봄 '한성 크래미(18g*10개입 180g/EA)' → 1개 18 g(https://www.foodspring.co.kr/goods/detail/400809, 2026-11-17 확인)"
+  },
+  {
+   "ingredient": "멸치",
+   "unit": "마리",
+   "grams": 1.7,
+   "source": "recipe_pairs",
+   "evidence": "원문 '국물용 멸치 5g(3마리)'(38) → 1마리 1.7 g"
+  },
+  {
+   "ingredient": "미니양배추",
+   "unit": "개",
+   "grams": 19,
+   "source": "usda_fdc_sr",
+   "evidence": "Brussels sprouts, raw: 1 sprout = 19 g (미니 양배추 = 방울양배추)"
+  },
+  {
+   "ingredient": "두부",
+   "unit": "모",
+   "grams": 350,
+   "source": "recipe_pairs",
+   "evidence": "원문 '두부(1모=300g)'(3291)·'두부 320g(1모)'(137)·'두부 70g(1/5모)'(62)·'두부 120g(1/3모)'(39)·'두부 20g(1/20모)'(181) → 1모 300·320·350·360·400 g의 중앙값. 눈대중량 DB(별첨 81쪽)에는 시장 두부(4017) 1모 665.1 g만 있어 포장 두부 기준인 레시피 값을 씀"
+  },
+  {
+   "ingredient": "파",
+   "unit": "뿌리",
+   "grams": 55.7,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 대파(6329) 1뿌리 가식부 55.7 g(별첨 102쪽) — '파'를 대파로 봄"
+  },
+  {
+   "ingredient": "대파",
+   "unit": "개",
+   "grams": 55.7,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 대파(6329) 1뿌리 가식부 55.7 g(별첨 102쪽) — 1개를 1뿌리로 봄"
+  },
+  {
+   "ingredient": "파",
+   "unit": "개",
+   "grams": 55.7,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 대파(6329) 1뿌리 가식부 55.7 g(별첨 102쪽) — '파' 1개를 대파 1뿌리로 봄"
+  },
+  {
+   "ingredient": "미나리",
+   "unit": "대",
+   "grams": 3.3,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 미나리(6145) 10줄 가식부 33.0 g → 1줄 3.3 g(별첨 93쪽) — 1대를 1줄로 봄"
+  },
+  {
+   "ingredient": "맛살",
+   "unit": "개",
+   "grams": 27.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 수산가공품, 게맛살(11438) 1줄(1개) 27.0 g(별첨 132쪽) — '맛살'을 게맛살로 봄"
+  },
+  {
+   "ingredient": "청포묵",
+   "unit": "모",
+   "grams": 551.8,
+   "source": "khidi_2007_portion",
+   "evidence": "[가까운 식품] 도토리묵(5006) 전체 1개 551.8 g(별첨 82쪽) — 청포묵 행이 없어 같은 모양의 묵 1모 값"
+  },
+  {
+   "ingredient": "가래떡",
+   "unit": "줄",
+   "grams": 121.7,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 가래떡(1201) 전체 '대' 1개 121.7 g(별첨 73쪽) — 1줄을 1개로 봄, 크기는 '대'만 있음"
+  },
+  {
+   "ingredient": "양배추",
+   "unit": "통",
+   "grams": 1739.2,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 양배추(6235) 1통 '대' 2,346.9 g(가식부 없음)·'소' 1,697.4 g·가식부 1,459.8 g — '중'이 없어 대·소 가식부 평균, '대' 가식부는 '소'의 가식부 비율(1459.8/1697.4)로 2,018.5 g [계산] → 1,739.2 g(별첨 98쪽)"
+  },
+  {
+   "ingredient": "갈치",
+   "unit": "마리",
+   "grams": 110.9,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 갈치(11032) 생것 '중' 1마리 341.7 g × 가식부 비율 161.7/498.1(같은 표 '대' 행) = 110.9 g [계산](별첨 124쪽)"
+  },
+  {
+   "ingredient": "국멸치",
+   "unit": "마리",
+   "grams": 1.7,
+   "source": "recipe_pairs",
+   "evidence": "[같은 식품] 원문 '국물용 멸치 5g(3마리)'(38) → 1마리 1.7 g('멸치'와 같음)"
+  },
+  {
+   "ingredient": "국멸치",
+   "unit": "개",
+   "grams": 1.7,
+   "source": "recipe_pairs",
+   "evidence": "[같은 식품] 원문 '국물용 멸치 5g(3마리)'(38) → 1마리 1.7 g — 1개를 1마리로 봄"
+  },
+  {
+   "ingredient": "멸치",
+   "unit": "개",
+   "grams": 1.7,
+   "source": "recipe_pairs",
+   "evidence": "[같은 식품] 원문 '국물용 멸치 5g(3마리)'(38) → 1마리 1.7 g — 1개를 1마리로 봄"
+  },
+  {
+   "ingredient": "말린표고버섯",
+   "unit": "장",
+   "grams": 7.7,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 표고버섯(말린것)(7034) 3개 23.0 g → 1개 7.7 g(별첨 106쪽) — 1장을 1개로 봄"
+  },
+  {
+   "ingredient": "동태",
+   "unit": "마리",
+   "grams": 269.0,
+   "source": "khidi_2007_portion",
+   "evidence": "[같은 식품] 명태(11171) 생것 1마리 가식부 269.0 g(별첨 128쪽) — 동태(언 명태)도 같은 무게로 봄"
+  }
+ ],
+ "qualitative_by_food": {
+  "P112-004000300-F001-002": {
+   "name": "국간장",
+   "small": 1.0,
+   "normal": 2.0,
+   "n": 22
+  },
+  "P113-101050100-F001-000": {
+   "name": "바질가루",
+   "small": 0.5,
+   "normal": 1.0,
+   "n": 6
+  },
+  "R101-016080000-0000": {
+   "name": "밀, 중력밀가루",
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 130
+  },
+  "R102-014010006-0000": {
+   "name": "전분, 감자, 가루",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 119
+  },
+  "R103-011020000-0000": {
+   "name": "설탕, 백설탕",
+   "small": 2.5,
+   "normal": 8.0,
+   "n": 297
+  },
+  "R104-012000006-0000": {
+   "name": "대두, 콩가루",
+   "small": 5.0,
+   "normal": 15.0,
+   "n": 19
+  },
+  "R105-007000058-0000": {
+   "name": "땅콩, 볶은것",
+   "small": 3.0,
+   "normal": 10.0,
+   "n": 29
+  },
+  "R105-020000002-0000": {
+   "name": "아몬드, 말린것",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 49
+  },
+  "R105-026010058-0000": {
+   "name": "참깨, 검은색, 볶은것",
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 43
+  },
+  "R105-026020058-0000": {
+   "name": "참깨, 흰색, 볶은것",
+   "small": 1.0,
+   "normal": 2.0,
+   "n": 149
+  },
+  "R106-021000043-0000": {
+   "name": "고추냉이, 페이스트",
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 12
+  },
+  "R106-053002201-0000": {
+   "name": "마늘, 생것",
+   "small": 3.0,
+   "normal": 10.0,
+   "n": 252
+  },
+  "R106-066002701-0000": {
+   "name": "무순, 싹, 생것",
+   "small": 3.0,
+   "normal": 10.0,
+   "n": 30
+  },
+  "R106-080007801-0000": {
+   "name": "바질, 잎, 생것",
+   "small": 1.0,
+   "normal": 2.2,
+   "n": 28
+  },
+  "R106-094003801-0000": {
+   "name": "비타민채(다채), 어린잎, 생것",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 44
+  },
+  "R106-115000001-0000": {
+   "name": "시금치, 생것",
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 65
+  },
+  "R106-132000001-0000": {
+   "name": "양파, 생것",
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 492
+  },
+  "R106-178007801-0000": {
+   "name": "치커리, 잎, 생것",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 13
+  },
+  "R106-193000001-0000": {
+   "name": "파슬리, 생것",
+   "small": 1.0,
+   "normal": 2.5,
+   "n": 20
+  },
+  "R107-025000001-0000": {
+   "name": "팽이버섯, 생것",
+   "small": 5.0,
+   "normal": 20.0,
+   "n": 39
+  },
+  "R108-024000001-0000": {
+   "name": "레몬, 생것",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 36
+  },
+  "R108-037000001-0000": {
+   "name": "바나나, 생것",
+   "small": 20.0,
+   "normal": 50.0,
+   "n": 27
+  },
+  "R108-038000001-0000": {
+   "name": "배, 생것",
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 56
+  },
+  "R109-011000000-0000": {
+   "name": "닭 육수",
+   "small": 50.0,
+   "normal": 100.0,
+   "n": 49
+  },
+  "R110-003000001-0000": {
+   "name": "달걀, 생것",
+   "small": 20.0,
+   "normal": 50.0,
+   "n": 134
+  },
+  "R114-017000000-0000": {
+   "name": "올리브유",
+   "small": 4.0,
+   "normal": 10.0,
+   "n": 157
+  },
+  "R114-020000000-0000": {
+   "name": "참기름",
+   "small": 1.3,
+   "normal": 3.0,
+   "n": 190
+  },
+  "R114-022000000-0000": {
+   "name": "콩기름",
+   "small": 3.0,
+   "normal": 10.0,
+   "n": 181
+  },
+  "R118-003000006-0000": {
+   "name": "계피, 가루",
+   "small": 0.25,
+   "normal": 1.5,
+   "n": 14
+  },
+  "R118-007000006-0000": {
+   "name": "고춧가루",
+   "small": 1.0,
+   "normal": 3.0,
+   "n": 107
+  },
+  "R118-039100006-0000": {
+   "name": "파프리카, 가루",
+   "small": 1.0,
+   "normal": 2.5,
+   "n": 6
+  },
+  "R118-041010006-0000": {
+   "name": "후추, 검은색, 가루",
+   "small": 0.03,
+   "normal": 0.2,
+   "n": 263
+  },
+  "R118-041020006-0000": {
+   "name": "후추, 흰색, 가루",
+   "small": 0.5,
+   "normal": 1.0,
+   "n": 47
+  },
+  "R118-047000001-0000": {
+   "name": "애플민트, 생것",
+   "small": 0.75,
+   "normal": 1.5,
+   "n": 10
+  },
+  "R118-057000002-0000": {
+   "name": "파슬리, 말린것",
+   "small": 0.3,
+   "normal": 1.0,
+   "n": 25
+  },
+  "R121-027010000-0000": {
+   "name": "고추기름",
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 9
+  },
+  "R121-027060100-0000": {
+   "name": "버터, 가염",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 105
+  },
+  "R121-027060200-0000": {
+   "name": "버터, 무가염",
+   "small": 5.0,
+   "normal": 10.0,
+   "n": 16
+  },
+  "R121-033090100-0000": {
+   "name": "소금, 정제염",
+   "small": 0.2,
+   "normal": 0.5,
+   "n": 347
+  },
+  "R121-033140600-0000": {
+   "name": "식초, 양조",
+   "small": 2.0,
+   "normal": 10.0,
+   "n": 188
+  },
+  "R121-038110000-0000": {
+   "name": "치즈, 파르메산(파마산)",
+   "small": 5.0,
+   "normal": 13.0,
+   "n": 9
+  },
+  "R121-044020000-0000": {
+   "name": "크림, 생크림",
+   "small": 10.0,
+   "normal": 20.0,
+   "n": 83
+  },
+  "R211-105033977-0000": {
+   "name": "멸치, 액젓",
+   "small": 1.0,
+   "normal": 4.0,
+   "n": 10
+  },
+  "R211-485017300-0000": {
+   "name": "바지락",
+   "small": 10.0,
+   "normal": 30.0,
+   "n": 15
+  },
+  "R211-717250171-0002": {
+   "name": "새우젓",
+   "small": 0.5,
+   "normal": 2.0,
+   "n": 13
+  },
+  "R212-813133902-0000": {
+   "name": "김, 참김, 말린것",
+   "small": 1.8,
+   "normal": 3.5,
+   "n": 15
+  },
+  "R212-819017300-0000": {
+   "name": "다시마",
+   "small": 2.0,
+   "normal": 5.0,
+   "n": 31
+  }
+ }
+}

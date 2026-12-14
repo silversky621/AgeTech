@@ -1,0 +1,37 @@
+name: agetech
+description: "AgeTech Android app for older adults living alone."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.5.3
+  flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.0
+  flutter_tts: ^4.2.3
+  url_launcher: ^6.3.2
+  provider: ^6.1.5+1
+  dio: ^5.11.1
+  kakao_flutter_sdk_user: ^2.1.0
+  flutter_svg: ^2.3.4
+  geolocator: ^14.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/images/
+    - assets/images/characters/
