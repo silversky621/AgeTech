@@ -30,6 +30,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The deployment server is an ARM (Ampere, aarch64) machine. Checks build the image
+  # natively on the x86 runner; publish cross-builds this platform with QEMU.
+  DEPLOY_PLATFORM: linux/arm64
+
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -107,7 +112,7 @@ jobs:
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -117,6 +122,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Enable ARM emulation
+        # Ubuntu's own qemu-user-static registers the binfmt handlers; no third-party action.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static
+          test "$(docker run --rm --platform "$DEPLOY_PLATFORM" python:3.12-slim-bookworm uname -m)" = aarch64
       - name: Build and publish commit tag
         id: publish
         shell: bash
@@ -125,7 +136,10 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-${GITHUB_SHA}"
-          docker build --file src/backend/Dockerfile --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --tag "$image" .
+          docker build --platform "$DEPLOY_PLATFORM" --file src/backend/Dockerfile --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --tag "$image" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "$DEPLOY_PLATFORM"
+          # The emulated image must start and import the app, not only build.
+          docker run --rm --platform "$DEPLOY_PLATFORM" -e DATABASE_URL=postgresql+psycopg://ci@127.0.0.1:1/ci "$image" python -c "import app.main"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           docker push "$image"
@@ -157,8 +171,9 @@ jobs:
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          docker pull "$IMAGE"
+          docker pull --platform "$DEPLOY_PLATFORM" "$IMAGE"
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "$DEPLOY_PLATFORM"
           mkdir release
           docker save "$IMAGE" | gzip -1 > release/image.tar.gz
           cp deploy/release.sh deploy/compose.yaml deploy/refresh.sh deploy/refresh.compose.yaml deploy/retry-worker.sh deploy/retry.compose.yaml release/

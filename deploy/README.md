@@ -17,13 +17,15 @@
 
 작업 PC에서 아래 명령을 실행한다. 기존 백엔드 `.env`의 숫자 `KAKAO_APP_ID`를 재사용한다. `deploy/.local`에 배포 전용 SSH 키와 기존에 신뢰한 서버 호스트키를 준비하고, Docker 이미지를 빌드한다. 이 단계는 GitHub나 서버 설정을 변경하지 않는다.
 
+서버가 ARM(aarch64)이므로 이미지는 기본값 `--platform linux/arm64`로 빌드한다. 작업 PC가 x86이면 Docker Desktop이 에뮬레이션으로 빌드하므로 몇 분 더 걸린다. x86 서버면 `--platform linux/amd64`를 준다. 자동 배포(CI)도 같은 이유로 `DEPLOY_PLATFORM: linux/arm64` 이미지를 게시한다.
+
 ```powershell
-python deploy/make-first-bundle.py
+python deploy/make-first-bundle.py --host <host> --port <port> --user <user> --directory /home/<user>/Documents/AgeTech
 scp -P <port> dist/agetech-first-deploy.tar.gz <user>@<host>:Documents/
 ssh -p <port> <user>@<host>
 ```
 
-패키지에는 배포 코드·이미지·공개키·숫자 앱 ID만 들어간다. 개인키·Native 앱 키·API 인증키·로컬 DB·실제 `.env`는 넣지 않는다. SSH 비밀번호는 서버 접속 창에서 직접 입력한다.
+패키지에는 배포 코드·이미지·공개키·숫자 앱 ID만 들어간다. 개인키·Native 앱 키·API 인증키·로컬 DB·실제 `.env`는 넣지 않는다. 서버 접속은 SSH 키로만 한다(비밀번호 로그인은 끔).
 
 ## 서버 터미널에서 실행
 
