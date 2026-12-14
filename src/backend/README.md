@@ -74,7 +74,7 @@ DB는 `pgvector/pgvector:0.8.7-pg16-bookworm` 이미지를 사용하며 로컬 `
 | `POST /api/v1/welfare/recommendations` | 지역 범위·원문 나이 조건·독거 단서로 후보 정렬, 본인 나이가 분명히 안 맞는 사업만 제외, 자격 확정 아님 |
 | `GET /api/v1/saved-welfare` | 본인이 저장한 복지 목록 |
 | `GET/PUT/DELETE /api/v1/saved-welfare/{service_id}` | 본인 저장 상태·저장·해제, 반복 요청 시 중복 없음 |
-| `/docs` | Swagger UI |
+| `/docs` | Swagger UI (운영 배포는 기본으로 끔, `API_DOCS_ENABLED=true`로 켬) |
 | `GET /api/v1/meal-facilities` | 게시된 급식소 목록, 지역 우선순위·검색·페이지·이용 전 확인 안내 |
 | `GET /api/v1/meal-facilities/{facility_id}` | 급식소 UUID 상세, 출처·자료 기준일·원천 확인일 |
 | `GET /api/v1/seasonal-foods` | 월별 제철 식재료 요약, 월 생략 시 한국 시간의 현재 월 |
@@ -85,7 +85,7 @@ DB는 `pgvector/pgvector:0.8.7-pg16-bookworm` 이미지를 사용하며 로컬 `
 | `/api/v1/admin/life-guides` | 관리자 가이드 목록·초안 작성·버전 확인 수정 |
 | `POST /api/v1/admin/life-guides/{guide_id}/actions` | 검수 요청·승인/반려·게시·비공개 처리 |
 | `GET /api/v1/admin/life-guides/{guide_id}/audit` | 가이드 변경 감사 메타데이터 조회 |
-| `/openapi.json` | OpenAPI 명세 |
+| `/openapi.json` | OpenAPI 명세 (`/docs`와 함께 켜고 끔) |
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/health/live | ConvertTo-Json -Depth 10

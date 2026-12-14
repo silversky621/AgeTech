@@ -6,7 +6,7 @@ from fastapi import APIRouter, Path, Query, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.recipes import active_recipes, matches_allergies, recipe_record
+from app.api.recipes import active_recipes, matches_allergies, recipe_records
 from app.core.auth import DbSession
 from app.core.errors import AppError
 from app.models import (
@@ -226,19 +226,14 @@ def list_seasonal_recipes(
             excluded = set(query.exclude_allergens)
             matches = [
                 record
-                for row in db.execute(ordered).all()
-                if matches_allergies(record := recipe_record(*row), excluded)
+                for record in recipe_records(db, ordered)
+                if matches_allergies(record, excluded)
             ]
             total = len(matches)
             items = matches[query.offset : query.offset + query.limit]
         else:
             total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-            items = [
-                recipe_record(*row)
-                for row in db.execute(
-                    ordered.offset(query.offset).limit(query.limit)
-                ).all()
-            ]
+            items = recipe_records(db, ordered.offset(query.offset).limit(query.limit))
     except SQLAlchemyError:
         raise _unavailable() from None
     return RecipeListResponse(

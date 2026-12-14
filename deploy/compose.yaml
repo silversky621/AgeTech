@@ -48,6 +48,10 @@ services:
       AI_DAILY_GLOBAL_LIMIT: ${AI_DAILY_GLOBAL_LIMIT:-100}
       DATA_RETRY_ENABLED: ${DATA_RETRY_ENABLED:-false}
       WELFARE_RAG_ENABLED: ${WELFARE_RAG_ENABLED:-false}
+      # Convert published recipes at startup so the first recommendation is fast.
+      RECIPE_CACHE_WARMUP: ${RECIPE_CACHE_WARMUP:-true}
+      # The public API does not serve /docs or /openapi.json unless turned on.
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
       RAG_EMBEDDING_URL: ${RAG_EMBEDDING_URL:-}
       RAG_EMBEDDING_TOKEN: ${RAG_EMBEDDING_TOKEN:-}
       RAG_EMBEDDING_TIMEOUT_SECONDS: ${RAG_EMBEDDING_TIMEOUT_SECONDS:-5}

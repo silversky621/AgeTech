@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.recipes import active_recipes, matches_allergies, recipe_record
+from app.api.recipes import active_recipes, matches_allergies, recipe_records
 from app.core.auth import CurrentAuth, DbSession
 from app.core.errors import AppError
 from app.core.recipe_sources import public_recipe_id
@@ -192,7 +192,7 @@ def recommend_meal(
                     month=month,
                 )
             )
-        records = [recipe_record(*row) for row in db.execute(active_recipes())]
+        records = recipe_records(db, active_recipes())
         ranked = recommend(
             (
                 record

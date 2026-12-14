@@ -1,4 +1,6 @@
+from threading import Lock
 from typing import Annotated
+from uuid import UUID
 
 from agetech_data.nutrition.api import computed_nutrition_block
 from agetech_data.recipes.contract import to_api_record
@@ -99,6 +101,64 @@ def recipe_record(
     return RecipeRecord.model_validate(data)
 
 
+# Converting a revision re-runs the recipe checks: about 2.6 ms each, 4 s for the
+# 1,530 published recipes on the server (2026-12-15), paid on every recommendation.
+# Imports never change a revision in place (they add a new one), so a record is
+# kept until its revision, quality status, import run or computed nutrition row
+# changes. Records are shared between requests and must not be modified.
+_RECORD_KEY = (
+    RecipeRevision.id,
+    Recipe.provider,
+    Recipe.source_id,
+    RecipeRevision.effective_sha256,
+    RecipeRevision.quality_status,
+    RecipeRevision.import_run_id,
+    RecipeComputedNutrition.id,
+)
+_MAX_CACHED_RECORDS = 10_000
+_cached_records: dict[UUID, tuple[tuple, RecipeRecord]] = {}
+_cache_lock = Lock()
+
+
+def recipe_records(db, statement) -> list[RecipeRecord]:
+    """recipe_record for each row of an active_recipes() statement, in its order.
+
+    Only revisions that are new or changed since the last call are loaded in full.
+    """
+    keys = db.execute(
+        statement.with_only_columns(*_RECORD_KEY, maintain_column_froms=True)
+    ).all()
+    found: dict[UUID, RecipeRecord] = {}
+    missing = []
+    for revision_id, *key in keys:
+        entry = _cached_records.get(revision_id)
+        if entry is not None and entry[0] == tuple(key):
+            found[revision_id] = entry[1]
+        else:
+            missing.append(revision_id)
+    if missing:
+        fresh = {}
+        for recipe, revision, inputs, computed in db.execute(
+            active_recipes().where(RecipeRevision.id.in_(missing))
+        ):
+            key = (
+                recipe.provider,
+                recipe.source_id,
+                revision.effective_sha256,
+                revision.quality_status,
+                revision.import_run_id,
+                computed.id if computed is not None else None,
+            )
+            record = recipe_record(recipe, revision, inputs, computed)
+            fresh[revision.id] = (key, record)
+            found[revision.id] = record
+        with _cache_lock:
+            if len(_cached_records) + len(fresh) > _MAX_CACHED_RECORDS:
+                _cached_records.clear()
+            _cached_records.update(fresh)
+    return [found[revision_id] for revision_id, *_ in keys if revision_id in found]
+
+
 def matches_allergies(record: RecipeRecord, excluded: set[str]) -> bool:
     allergens = record.allergens
     possible = {d.allergen for d in allergens.detected}
@@ -130,9 +190,8 @@ def list_recipes(
             excluded = set(query.exclude_allergens)
             matches = [
                 record
-                for row in db.execute(ordered)
-                if (record := recipe_record(*row))
-                and (not excluded or matches_allergies(record, excluded))
+                for record in recipe_records(db, ordered)
+                if (not excluded or matches_allergies(record, excluded))
                 and (not query.meal_group or recipe_group(record) == query.meal_group)
             ]
             if query.meal_time:
@@ -148,10 +207,7 @@ def list_recipes(
             items = matches[query.offset : query.offset + query.limit]
         else:
             total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-            items = [
-                recipe_record(*row)
-                for row in db.execute(ordered.offset(query.offset).limit(query.limit))
-            ]
+            items = recipe_records(db, ordered.offset(query.offset).limit(query.limit))
     except SQLAlchemyError:
         raise _unavailable() from None
     return RecipeListResponse(
