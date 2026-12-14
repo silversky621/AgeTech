@@ -39,3 +39,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Check that only the Cloudflare build calls the API on the same origin
+        run: |
+          node --input-type=module -e "
+            import { resolveConfig } from 'vite'
+            const normal = await resolveConfig({}, 'build')
+            if (normal.env.VITE_API_SAME_ORIGIN_PROXY === 'true') throw new Error('default build must not enable the same-origin proxy')
+            const cloudflare = await resolveConfig({ mode: 'cloudflare' }, 'build')
+            if (cloudflare.env.VITE_API_SAME_ORIGIN_PROXY !== 'true') throw new Error('cloudflare build must enable the same-origin proxy')
+          "
+      - run: npm run build:cloudflare

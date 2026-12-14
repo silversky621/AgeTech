@@ -1,0 +1,16 @@
+// 관리자 웹 Cloudflare Workers 배포 설정. 빌드는 `npm run build:cloudflare`, 배포는 `npx wrangler deploy`.
+{
+  "name": "agetech-admin",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  // 접속 주소는 admin.jaychoi.dev 하나만 둔다(앞에 Cloudflare Access). 기본 workers.dev 주소·미리보기 주소는 끈다.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "admin.jaychoi.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    // /api/* 만 Worker(worker/index.js)가 먼저 받아 운영 API로 넘긴다. 나머지는 정적 파일.
+    "run_worker_first": ["/api/*"]
+  }
+}

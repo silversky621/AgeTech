@@ -26,7 +26,8 @@ Compose 프로젝트 `agetech-server`, API는 서버 `127.0.0.1:18081`이며 Clo
   `deploy/configure-github.py`(`--host`·`--user`·`--directory` 필수)를 따른다.
 - 질문 임베딩 이미지 `agetech-embedding:local`은 서버에서 `deploy/embedding.Dockerfile`로 직접 빌드하며,
   자동 배포가 다시 빌드하지 않는다.
-- 관리자 웹(`src/admin`)은 Vercel이 빌드하고 `/api/v1/*`를 위 주소로 프록시한다(`src/admin/vercel.json`).
+- 관리자 웹(`src/admin`)은 Cloudflare Workers(`https://admin.jaychoi.dev`, 앞에 Cloudflare Access)가 빌드·배포하고,
+  `/api/v1/*`만 Worker가 위 주소로 넘긴다(`src/admin/wrangler.jsonc`, `src/admin/worker/index.js`).
 - 배포 상태: `gh run list --workflow backend-ci.yml --branch main --limit 3`.
   서버 상태: 서버에서 `curl --fail http://127.0.0.1:18081/api/v1/health/ready`.
 - DB 백업을 먼저 하고, API 실패 시 이전 이미지로만 되돌리며 DB를 자동으로 되돌리지 않는다.
