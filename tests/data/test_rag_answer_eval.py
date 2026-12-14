@@ -182,7 +182,7 @@ def _source(n, sid, title="사업", excerpt="본문"):
 def _data(status, answer, sources):
     return {
         "answer": answer,
-        "provider": "NVIDIA",
+        "provider": "Gemini",
         "model": "m",
         "answer_status": status,
         "evidence_status": "ok",

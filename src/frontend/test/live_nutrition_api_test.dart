@@ -338,7 +338,7 @@ void runNutritionIntegration({bool native = false}) {
   );
 
   testWidgets(
-    'real NVIDIA photo and ingredient responses decode through the app client',
+    'real Gemini photo and ingredient responses decode through the app client',
     (tester) async {
       await tester.runAsync(() async {
         verifyLocalTarget();
@@ -380,7 +380,7 @@ void runNutritionIntegration({bool native = false}) {
           );
         } on ApiException catch (error) {
           debugPrint(
-            'LIVE_NVIDIA_PHOTO_ERROR: ${error.code}, status=${error.statusCode}, retryable=${error.canRetry}',
+            'LIVE_GEMINI_PHOTO_ERROR: ${error.code}, status=${error.statusCode}, retryable=${error.canRetry}',
           );
           rethrow;
         }
@@ -399,7 +399,7 @@ void runNutritionIntegration({bool native = false}) {
           isTrue,
         );
         debugPrint(
-          'REAL_NVIDIA_NUTRITION: public food image and standard-serving ingredients decoded; no provider mock',
+          'REAL_GEMINI_NUTRITION: public food image and standard-serving ingredients decoded; no provider mock',
         );
       });
     },

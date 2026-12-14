@@ -24,10 +24,9 @@ from agetech_data.rag.search import FOOD_TYPES, Hit, evidence_status, format_con
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.schemas.ai import ChatResult, ChatSource
-from app.services import nvidia_ai, rag_embedding
+from app.services import gemini_ai, rag_embedding
 from app.services.welfare_rag import search_statement, shown_numbers
 
 logger = logging.getLogger("uvicorn.error")
@@ -152,7 +151,7 @@ def answer(db, message, allergies: Iterable[str] = ()) -> ChatResult | None:
     # Freeze all evidence, including its active index, before releasing the read transaction.
     signature = [(h.rank, dict(h.chunk)) for h in hits]
     db.commit()  # release the read transaction while the model responds
-    generated = nvidia_ai.food_chat(
+    generated = gemini_ai.food_chat(
         message, context
     )  # provider errors surface as before
     current = retrieve(db, vector, allergies)
@@ -185,11 +184,11 @@ def answer(db, message, allergies: Iterable[str] = ()) -> ChatResult | None:
         # sources: keep the text without numbers or model URLs, attach nothing. No second call.
         plain = SPACES.sub(" ", NUMBER.sub("", URL.sub("", generated.answer))).strip()
         if not plain:
-            raise nvidia_ai.unavailable("AI_RESPONSE_INVALID")
-        return ChatResult(answer=plain, model=get_settings().nvidia_model)
+            raise gemini_ai.unavailable("AI_RESPONSE_INVALID")
+        return ChatResult(answer=plain, model=gemini_ai.model_used())
     return ChatResult(
         answer=generated.answer,
-        model=get_settings().nvidia_model,
+        model=gemini_ai.model_used(),
         sources=[
             ChatSource(
                 number=h.rank,

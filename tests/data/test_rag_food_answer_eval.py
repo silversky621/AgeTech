@@ -11,7 +11,7 @@ from agetech_data.rag.evaluate import gold_ids, is_gold_title
 def _chat(answer, sources=()):
     return {
         "answer": answer,
-        "provider": "NVIDIA",
+        "provider": "Gemini",
         "model": "m",
         "notice": "…",
         "sources": list(sources),

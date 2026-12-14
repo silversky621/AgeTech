@@ -25,7 +25,7 @@ def docker_config(tmp_path):
         "DATA_RETRY_ENABLED": "true",
         "DATA_GO_KR_SERVICE_KEY": "fixture-data-key",
         "FOODSAFETY_API_KEY": "fixture-food-key",
-        "NVIDIA_API_KEY": "fixture-ai-key",
+        "GEMINI_API_KEY": "fixture-ai-key",
     }
     result = subprocess.run(
         [
@@ -66,7 +66,7 @@ def test_retry_consumer_is_private_and_collection_keys_stay_out_of_api(tmp_path)
     )
     assert worker["environment"]["FOODSAFETY_API_KEY"] == "fixture-food-key"
     assert worker["environment"]["DATA_GO_KR_SERVICE_KEY"] == "fixture-data-key"
-    assert "NVIDIA_API_KEY" not in worker["environment"]
+    assert "GEMINI_API_KEY" not in worker["environment"]
     assert not worker.get("ports") and worker["read_only"]
     assert worker["user"] == "1000:1000"
     assert worker["command"] == ["python", "-m", "app.jobs.retry_worker"]

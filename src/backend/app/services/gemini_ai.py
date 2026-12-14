@@ -1,4 +1,9 @@
-"""Bounded server-side NVIDIA calls. No profile, credentials or raw media logging."""
+"""Bounded server-side Gemini calls. No profile, credentials or raw media logging.
+
+Uses Gemini's OpenAI-compatible chat endpoint. When a model is busy (429/5xx),
+missing (404) or does not answer in time, the next configured model is tried
+within one shared time budget.
+"""
 
 import base64
 import binascii
@@ -6,7 +11,9 @@ import io
 import json
 import logging
 import re
+import time
 import warnings
+from contextvars import ContextVar
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 
@@ -19,9 +26,27 @@ from app.core.kakao import NoRedirect
 from app.schemas.ai import ChatAnswer, DocumentText, FoodInference, IngredientInference
 
 logger = logging.getLogger("uvicorn.error")
-ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
+ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_RESPONSE_BYTES = 128 * 1024
+# One slow model may not use up the whole budget; normal answers take 1-8 s.
+MAX_ATTEMPT_SECONDS = 12
+# A fallback model is only tried with at least this much of the budget left.
+MIN_ATTEMPT_SECONDS = 3
+# Busy, rate-limited, retired or failing model: another model may still answer.
+_TRY_NEXT_STATUS = frozenset({404, 429, 500, 502, 503, 504})
+_model_used: ContextVar[str | None] = ContextVar("gemini_model_used", default=None)
+
+
+def models(settings):
+    """First model, then the fallbacks in order, without repeats."""
+    names = [settings.gemini_model, *settings.gemini_fallback_models.split(",")]
+    return list(dict.fromkeys(name.strip() for name in names if name.strip()))
+
+
+def model_used():
+    """Model that wrote the last answer in this request (else the first model)."""
+    return _model_used.get() or get_settings().gemini_model
 
 
 def unavailable(code="AI_UNAVAILABLE", *, retryable=True):
@@ -35,7 +60,7 @@ def unavailable(code="AI_UNAVAILABLE", *, retryable=True):
 
 def check_enabled():
     settings = get_settings()
-    if not settings.nvidia_ai_enabled or settings.nvidia_api_key is None:
+    if not settings.gemini_ai_enabled or settings.gemini_api_key is None:
         raise AppError(
             503,
             "AI_DISABLED",
@@ -209,17 +234,18 @@ def _rejection_reason(error):
     return "envelope " + type(error).__name__
 
 
-def _generate(system, content, result_type):
-    settings = check_enabled()
+def _post(settings, model, system, content, timeout):
     body = json.dumps(
         {
-            "model": settings.nvidia_model,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": content},
             ],
             "max_tokens": 1400,
-            "reasoning_budget": 256,
+            # Gemini rejects NVIDIA's reasoning_budget; keep thinking short instead.
+            "reasoning_effort": "low",
+            "response_format": {"type": "json_object"},
             "temperature": 0.1,
             "stream": False,
         },
@@ -229,16 +255,54 @@ def _generate(system, content, result_type):
         ENDPOINT,
         data=body,
         headers={
-            "Authorization": "Bearer " + settings.nvidia_api_key.get_secret_value(),
+            "Authorization": "Bearer " + settings.gemini_api_key.get_secret_value(),
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
     )
+    with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
+        return response.read(MAX_RESPONSE_BYTES + 1)
+
+
+def _generate(system, content, result_type):
+    settings = check_enabled()
+    deadline = time.monotonic() + settings.gemini_timeout_seconds
+    status = None
+    for attempt, model in enumerate(models(settings)):
+        remaining = deadline - time.monotonic()
+        if attempt and remaining < MIN_ATTEMPT_SECONDS:
+            break
+        try:
+            timeout = min(remaining, MAX_ATTEMPT_SECONDS)
+            data = _post(settings, model, system, content, timeout)
+        except HTTPError as error:
+            status = error.code
+            error.close()
+            logger.warning("AI model failed model=%s status=%s", model, status)
+            if status in _TRY_NEXT_STATUS:
+                continue
+            break
+        except (URLError, OSError) as error:
+            status = None
+            logger.warning(
+                "AI model failed model=%s error=%s", model, type(error).__name__
+            )
+            continue
+        _model_used.set(model)
+        return _parse(data, result_type)
+    if status == 429:
+        raise AppError(
+            429,
+            "AI_PROVIDER_LIMIT",
+            "AI 이용량이 많아요. 잠시 뒤 다시 시도해 주세요.",
+            retryable=True,
+            headers={"Retry-After": "60"},
+        )
+    raise unavailable(retryable=status is None or status >= 500)
+
+
+def _parse(data, result_type):
     try:
-        with build_opener(NoRedirect()).open(
-            request, timeout=settings.nvidia_timeout_seconds
-        ) as response:
-            data = response.read(MAX_RESPONSE_BYTES + 1)
         if len(data) > MAX_RESPONSE_BYTES:
             raise ValueError("Oversized response")
         envelope = json.loads(data)
@@ -259,20 +323,6 @@ def _generate(system, content, result_type):
         if text.startswith("```json\n") and text.endswith("```"):
             text = text[8:-3].strip()
         return result_type.model_validate(_single_json(_after_reasoning(text)))
-    except HTTPError as error:
-        status = error.code
-        error.close()
-        if status == 429:
-            raise AppError(
-                429,
-                "AI_PROVIDER_LIMIT",
-                "AI 이용량이 많아요. 잠시 뒤 다시 시도해 주세요.",
-                retryable=True,
-                headers={"Retry-After": "60"},
-            ) from None
-        raise unavailable(retryable=status >= 500) from None
-    except (URLError, OSError):
-        raise unavailable() from None
     except (ValueError, KeyError, TypeError, IndexError, ValidationError) as error:
         logger.warning(
             "AI response rejected result=%s reason=%s",

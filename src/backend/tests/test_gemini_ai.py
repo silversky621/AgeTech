@@ -1,7 +1,9 @@
 import base64
+import contextvars
 import io
 import json
 import logging
+from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.error import HTTPError, URLError
 
@@ -19,7 +21,7 @@ from app.schemas.ai import (
     IngredientInference,
     PhotoRequest,
 )
-from app.services import nvidia_ai
+from app.services import gemini_ai
 
 
 def picture(*, size=(64, 64), metadata=False):
@@ -36,15 +38,15 @@ def configured(monkeypatch):
     settings = Settings(
         _env_file=None,
         database_url="postgresql+psycopg://test@localhost/test",
-        nvidia_ai_enabled=True,
-        nvidia_api_key=SecretStr("fixture"),
+        gemini_ai_enabled=True,
+        gemini_api_key=SecretStr("fixture"),
     )
-    monkeypatch.setattr(nvidia_ai, "get_settings", lambda: settings)
+    monkeypatch.setattr(gemini_ai, "get_settings", lambda: settings)
     return settings
 
 
 def test_preprocessing_removes_metadata_and_resizes_without_writing_files():
-    clean = nvidia_ai.sanitize_photo(
+    clean = gemini_ai.sanitize_photo(
         base64.b64encode(picture(size=(1500, 1200), metadata=True))
     )
     with Image.open(io.BytesIO(clean)) as decoded:
@@ -56,7 +58,7 @@ def test_preprocessing_removes_metadata_and_resizes_without_writing_files():
 def test_document_transcription_uses_image_and_copies_only_text(
     configured, monkeypatch
 ):
-    clean = nvidia_ai.sanitize_photo(
+    clean = gemini_ai.sanitize_photo(
         base64.b64encode(picture(size=(1500, 1200), metadata=True)), max_side=1600
     )
     with Image.open(io.BytesIO(clean)) as decoded:
@@ -66,8 +68,8 @@ def test_document_transcription_uses_image_and_copies_only_text(
     opener.open.return_value = reply(
         json.dumps({"text": "주민센터 안내\n[읽기 어려움]"})
     )
-    monkeypatch.setattr(nvidia_ai, "build_opener", lambda *_: opener)
-    assert nvidia_ai.transcribe_document(clean).text == "주민센터 안내\n[읽기 어려움]"
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    assert gemini_ai.transcribe_document(clean).text == "주민센터 안내\n[읽기 어려움]"
     body = json.loads(opener.open.call_args.args[0].data)
     parts = body["messages"][1]["content"]
     assert [part["type"] for part in parts] == ["text", "image_url"]
@@ -78,13 +80,13 @@ def test_document_transcription_uses_image_and_copies_only_text(
 
 
 @pytest.mark.parametrize(
-    "raw", [b"not an image", b"", b"x" * (nvidia_ai.MAX_IMAGE_BYTES + 1)]
+    "raw", [b"not an image", b"", b"x" * (gemini_ai.MAX_IMAGE_BYTES + 1)]
 )
 def test_invalid_images_never_reach_provider(raw, monkeypatch):
     provider = Mock()
-    monkeypatch.setattr(nvidia_ai, "build_opener", provider)
+    monkeypatch.setattr(gemini_ai, "build_opener", provider)
     with pytest.raises(AppError) as error:
-        nvidia_ai.sanitize_photo(base64.b64encode(raw))
+        gemini_ai.sanitize_photo(base64.b64encode(raw))
     assert error.value.status_code == 422
     provider.assert_not_called()
 
@@ -92,7 +94,7 @@ def test_invalid_images_never_reach_provider(raw, monkeypatch):
 def test_oversized_dimensions_and_animated_images_are_rejected():
     for raw in [picture(size=(4097, 1))]:
         with pytest.raises(AppError):
-            nvidia_ai.sanitize_photo(base64.b64encode(raw))
+            gemini_ai.sanitize_photo(base64.b64encode(raw))
     output = io.BytesIO()
     Image.new("RGB", (10, 10), "red").save(
         output,
@@ -101,7 +103,7 @@ def test_oversized_dimensions_and_animated_images_are_rejected():
         append_images=[Image.new("RGB", (10, 10), "blue")],
     )
     with pytest.raises(AppError):
-        nvidia_ai.sanitize_photo(base64.b64encode(output.getvalue()))
+        gemini_ai.sanitize_photo(base64.b64encode(output.getvalue()))
 
 
 def reply(content, *, finish="stop"):
@@ -119,9 +121,9 @@ def test_ingredient_provider_uses_bounded_text_reference_not_photo_or_profile(
 ):
     opener = Mock()
     opener.open.return_value = reply('{"ingredients":[{"name":"양파","amount_g":50}]}')
-    monkeypatch.setattr(nvidia_ai, "build_opener", lambda *_: opener)
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
     reference = {"name": "양파요리", "ingredients_text": "양파 50g, 기름 5g"}
-    result = nvidia_ai.estimate_ingredients("양파요리", 200, reference)
+    result = gemini_ai.estimate_ingredients("양파요리", 200, reference)
     assert result.ingredients[0].amount_g == 50
     body = json.loads(opener.open.call_args.args[0].data)
     payload = json.loads(body["messages"][1]["content"])
@@ -156,20 +158,20 @@ def test_real_request_contract_uses_fixed_host_json_and_no_redirect_policy(
     opener = Mock()
     opener.open.return_value = reply('{"answer":"안녕하세요!"}')
     make = Mock(return_value=opener)
-    monkeypatch.setattr(nvidia_ai, "build_opener", make)
-    result = nvidia_ai.chat("안녕하세요")
+    monkeypatch.setattr(gemini_ai, "build_opener", make)
+    result = gemini_ai.chat("안녕하세요")
     assert result.answer == "안녕하세요!"
     request = opener.open.call_args.args[0]
-    assert request.full_url == nvidia_ai.ENDPOINT
+    assert request.full_url == gemini_ai.ENDPOINT
     assert request.get_header("Authorization") == "Bearer fixture"
     body = json.loads(request.data)
-    assert body["model"] == configured.nvidia_model and body["stream"] is False
+    assert body["model"] == configured.gemini_model and body["stream"] is False
     assert len(body["messages"]) == 2 and body["messages"][1]["content"] == "안녕하세요"
     assert (
         make.call_args.args[0].redirect_request(None, None, None, None, None, None)
         is None
     )
-    assert opener.open.call_args.kwargs["timeout"] == 25
+    assert opener.open.call_args.kwargs["timeout"] == gemini_ai.MAX_ATTEMPT_SECONDS
     assert "fixture" not in repr(configured)
 
 
@@ -194,12 +196,12 @@ def test_invalid_or_truncated_outputs_do_not_become_success(
     configured, monkeypatch, content, finish
 ):
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply(content, finish=finish))),
     )
     with pytest.raises(AppError) as error:
-        nvidia_ai.chat("사용법")
+        gemini_ai.chat("사용법")
     assert error.value.code == "AI_RESPONSE_INVALID"
 
 
@@ -209,7 +211,7 @@ def test_invalid_or_truncated_outputs_do_not_become_success(
         (URLError("private-upstream-detail"), 503),
         (
             HTTPError(
-                nvidia_ai.ENDPOINT,
+                gemini_ai.ENDPOINT,
                 401,
                 "private-upstream-detail",
                 {},
@@ -219,7 +221,7 @@ def test_invalid_or_truncated_outputs_do_not_become_success(
         ),
         (
             HTTPError(
-                nvidia_ai.ENDPOINT, 429, "rate", {}, io.BytesIO(b"private error body")
+                gemini_ai.ENDPOINT, 429, "rate", {}, io.BytesIO(b"private error body")
             ),
             429,
         ),
@@ -229,12 +231,123 @@ def test_upstream_failures_hide_response_body_and_credentials(
     configured, monkeypatch, failure, status
 ):
     monkeypatch.setattr(
-        nvidia_ai, "build_opener", lambda *_: Mock(open=Mock(side_effect=failure))
+        gemini_ai, "build_opener", lambda *_: Mock(open=Mock(side_effect=failure))
     )
     with pytest.raises(AppError) as error:
-        nvidia_ai.chat("사용법")
+        gemini_ai.chat("사용법")
     assert error.value.status_code == status
     assert "private" not in str(error.value) and "fixture" not in str(error.value)
+
+
+FIRST = ["gemini-3.5-flash-lite"]
+FALLBACKS = ["gemini-3.1-flash-lite", "gemini-3-flash-preview"]
+
+
+def http_error(status):
+    return HTTPError(
+        gemini_ai.ENDPOINT, status, "upstream", {}, io.BytesIO(b"private error body")
+    )
+
+
+def requested_models(opener):
+    return [json.loads(c.args[0].data)["model"] for c in opener.open.call_args_list]
+
+
+def test_request_uses_gemini_json_mode_without_nvidia_options(configured, monkeypatch):
+    opener = Mock(open=Mock(return_value=reply('{"answer":"네"}')))
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    gemini_ai.chat("안녕하세요")
+    body = json.loads(opener.open.call_args.args[0].data)
+    assert gemini_ai.ENDPOINT.startswith("https://generativelanguage.googleapis.com/")
+    assert body["response_format"] == {"type": "json_object"}
+    assert body["reasoning_effort"] == "low" and "reasoning_budget" not in body
+
+
+def test_model_order_is_first_model_then_fallbacks_without_repeats(configured):
+    settings = configured.model_copy(
+        update={"gemini_model": "a", "gemini_fallback_models": " b, ,a,c"}
+    )
+    assert gemini_ai.models(settings) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        http_error(503),
+        http_error(429),
+        http_error(404),
+        http_error(500),
+        URLError("timed out"),
+        TimeoutError("read timed out"),
+    ],
+)
+def test_busy_retired_or_slow_model_falls_back_to_next_model(
+    configured, monkeypatch, failure
+):
+    opener = Mock(open=Mock(side_effect=[failure, reply('{"answer":"예비 모델 답"}')]))
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    context = contextvars.copy_context()
+    result = context.run(gemini_ai.chat, "사용법")
+    assert result.answer == "예비 모델 답"
+    assert requested_models(opener) == FIRST + ["gemini-3.1-flash-lite"]
+    assert context.run(gemini_ai.model_used) == "gemini-3.1-flash-lite"
+
+
+def test_model_used_is_the_first_model_before_any_answer(configured):
+    context = contextvars.Context()
+    assert context.run(gemini_ai.model_used) == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.parametrize("status", [400, 401, 403])
+def test_request_or_key_errors_stop_without_other_models(
+    configured, monkeypatch, status
+):
+    opener = Mock(open=Mock(side_effect=http_error(status)))
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    with pytest.raises(AppError) as error:
+        gemini_ai.chat("사용법")
+    assert opener.open.call_count == 1
+    assert error.value.code == "AI_UNAVAILABLE" and error.value.retryable is False
+
+
+def test_every_model_rate_limited_reports_provider_limit(configured, monkeypatch):
+    opener = Mock(open=Mock(side_effect=http_error(429)))
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    with pytest.raises(AppError) as error:
+        gemini_ai.chat("사용법")
+    assert error.value.status_code == 429 and error.value.code == "AI_PROVIDER_LIMIT"
+    assert requested_models(opener) == FIRST + FALLBACKS
+
+
+def test_each_model_gets_a_capped_share_of_one_time_budget(configured, monkeypatch):
+    # Clock reads: start 0, first model 0, second model 12, third model 28.
+    clock = iter([0.0, 0.0, 12.0, 28.0])
+    monkeypatch.setattr(
+        gemini_ai, "time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+    opener = Mock(open=Mock(side_effect=URLError("timed out")))
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    with pytest.raises(AppError) as error:
+        gemini_ai.chat("사용법")
+    # 12 s cap, then the 18 s left capped to 12; only 2 s left, so no third model.
+    timeouts = [c.kwargs["timeout"] for c in opener.open.call_args_list]
+    assert timeouts == [12, 12]
+    assert error.value.code == "AI_UNAVAILABLE" and error.value.retryable is True
+
+
+def test_last_model_gets_only_the_time_left(configured, monkeypatch):
+    clock = iter([0.0, 0.0, 12.0, 25.0])
+    monkeypatch.setattr(
+        gemini_ai, "time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+    opener = Mock(
+        open=Mock(
+            side_effect=[http_error(503), http_error(503), reply('{"answer":"네"}')]
+        )
+    )
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    assert gemini_ai.chat("사용법").answer == "네"
+    assert [c.kwargs["timeout"] for c in opener.open.call_args_list] == [12, 12, 5]
 
 
 def test_food_output_does_not_accept_guessed_nutrients_or_inconsistent_results():
@@ -279,12 +392,12 @@ def test_welfare_provider_receives_only_question_and_public_evidence(
 
     opener = Mock()
     opener.open.return_value = reply('{"answer":"공식 자료 안내 [1]","citations":[1]}')
-    monkeypatch.setattr(nvidia_ai, "build_opener", lambda *_: opener)
-    result = nvidia_ai.welfare_chat("난방비 지원", "[1] 공개 지원 안내")
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    result = gemini_ai.welfare_chat("난방비 지원", "[1] 공개 지원 안내")
     assert isinstance(result, WelfareGroundedAnswer) and result.citations == [1]
     request = opener.open.call_args.args[0]
     body = json.loads(request.data)
-    assert request.full_url == nvidia_ai.ENDPOINT
+    assert request.full_url == gemini_ai.ENDPOINT
     assert json.loads(body["messages"][1]["content"]) == {
         "question": "난방비 지원",
         "official_evidence": "[1] 공개 지원 안내",
@@ -299,8 +412,8 @@ def test_food_provider_receives_only_question_and_app_sources(configured, monkey
     opener.open.return_value = reply(
         '{"answer":"두부조림을 추천해요 [1]. 두부를 간장에 졸여요.","citations":[1]}'
     )
-    monkeypatch.setattr(nvidia_ai, "build_opener", lambda *_: opener)
-    result = nvidia_ai.food_chat("두부 반찬", "[1] 두부조림 재료와 만드는 법")
+    monkeypatch.setattr(gemini_ai, "build_opener", lambda *_: opener)
+    result = gemini_ai.food_chat("두부 반찬", "[1] 두부조림 재료와 만드는 법")
     assert isinstance(result, WelfareGroundedAnswer) and result.citations == [1]
     body = json.loads(opener.open.call_args.args[0].data)
     assert len(body["messages"]) == 2
@@ -319,11 +432,11 @@ def test_identical_repeated_answer_is_one_answer(configured, monkeypatch, separa
         '실제 대상 여부는 담당 기관에서 확인해 주세요.","citations":[1]}'
     )
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply(answer + separator + answer))),
     )
-    result = nvidia_ai.welfare_chat("도시락 배달", "[1] 식사배달")
+    result = gemini_ai.welfare_chat("도시락 배달", "[1] 식사배달")
     assert result.citations == [1] and result.answer.startswith("자료에 따르면")
 
 
@@ -375,11 +488,11 @@ def test_server_seen_output_shapes_keep_the_final_answer(
     configured, monkeypatch, content, answer
 ):
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply(content))),
     )
-    result = nvidia_ai.welfare_chat("수술비", "[1] 수술비 지원")
+    result = gemini_ai.welfare_chat("수술비", "[1] 수술비 지원")
     assert result.answer == answer and result.citations == [1]
 
 
@@ -387,13 +500,13 @@ def test_welfare_model_may_report_no_matching_source(configured, monkeypatch):
     # 2026-12-02 server: a weather question got this answer, which the old schema
     # (at least one citation) rejected and showed five unrelated sources instead.
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(
             open=Mock(return_value=reply('{"answer":"확인되지 않음","citations":[]}'))
         ),
     )
-    assert nvidia_ai.welfare_chat("오늘 날씨", "[1] 식사배달").citations == []
+    assert gemini_ai.welfare_chat("오늘 날씨", "[1] 식사배달").citations == []
 
 
 @pytest.mark.parametrize(
@@ -411,13 +524,13 @@ def test_rejected_output_logs_only_the_reason(
     configured, monkeypatch, caplog, content, reason
 ):
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply(content))),
     )
     with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
         with pytest.raises(AppError):
-            nvidia_ai.chat("private-question")
+            gemini_ai.chat("private-question")
     assert "result=ChatAnswer " + reason in caplog.text
     assert "private" not in caplog.text
 
@@ -443,13 +556,13 @@ def test_model_controlled_extra_field_names_never_enter_logs(
         else {"answer": "정상 답변", marker: "private-value"}
     )
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply(json.dumps(value)))),
     )
     with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
         with pytest.raises(AppError):
-            nvidia_ai._generate(
+            gemini_ai._generate(
                 "fixture", "private-question", FoodInference if nested else ChatAnswer
             )
     assert "extra_forbidden" in caplog.text
@@ -460,12 +573,12 @@ def test_provider_controlled_finish_reason_is_not_logged(
     configured, monkeypatch, caplog
 ):
     monkeypatch.setattr(
-        nvidia_ai,
+        gemini_ai,
         "build_opener",
         lambda *_: Mock(open=Mock(return_value=reply("{}", finish="private-response"))),
     )
     with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
         with pytest.raises(AppError):
-            nvidia_ai.chat("private-question")
+            gemini_ai.chat("private-question")
     assert "Incomplete response" in caplog.text
     assert "private" not in caplog.text

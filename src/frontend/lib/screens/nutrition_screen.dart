@@ -381,7 +381,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           widget.document && widget.aiApi != null
               ? '동의 후 사진을 전송해요. 사진과 읽은 글자는 서버에 저장하지 않아요.'
               : widget.aiApi != null
-              ? '음식 찾기를 누르면 사진이 서버와 NVIDIA로 전송돼요. 분석 후 우리 서버에는 사진을 보관하지 않아요.'
+              ? '음식 찾기를 누르면 사진이 서버와 Google Gemini로 전송돼요. 분석 후 우리 서버에는 사진을 보관하지 않아요.'
               : '사진을 별도로 보관하거나 서버로 전송하지 않아요.',
           style: TextStyle(fontSize: 14, color: muted, height: 1.5),
         ),

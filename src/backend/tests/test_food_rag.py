@@ -8,7 +8,7 @@ from agetech_data.rag.search import Hit, format_context
 
 from app.core.errors import AppError
 from app.schemas.welfare_chat import WelfareGroundedAnswer
-from app.services import food_rag, nvidia_ai, rag_embedding
+from app.services import food_rag, gemini_ai, rag_embedding
 
 
 def hit(rank, similarity, source_type="recipe", source_id="28", title="고등어된장구이"):
@@ -40,7 +40,7 @@ def food(monkeypatch):
     monkeypatch.setattr(rag_embedding, "embed_query", lambda message: [0.0] * 1024)
     monkeypatch.setattr(food_rag, "retrieve", retrieve)
     call = Mock(side_effect=lambda message, context: state["answer"])
-    monkeypatch.setattr(nvidia_ai, "food_chat", call)
+    monkeypatch.setattr(gemini_ai, "food_chat", call)
     state["call"] = call
     return state
 
@@ -126,8 +126,8 @@ def test_plain_fallback_logs_only_a_reason_code(
 
 def test_provider_errors_surface_without_a_second_model_call(food, monkeypatch):
     plain = Mock()
-    monkeypatch.setattr(nvidia_ai, "chat", plain)
-    food["call"].side_effect = nvidia_ai.unavailable()
+    monkeypatch.setattr(gemini_ai, "chat", plain)
+    food["call"].side_effect = gemini_ai.unavailable()
     with pytest.raises(AppError):
         food_rag.answer(Mock(), "고등어 요리")
     plain.assert_not_called()

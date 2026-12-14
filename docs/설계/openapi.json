@@ -10555,9 +10555,9 @@
           },
           "provider": {
             "type": "string",
-            "const": "NVIDIA",
+            "const": "Gemini",
             "title": "Provider",
-            "default": "NVIDIA"
+            "default": "Gemini"
           },
           "model": {
             "type": "string",
@@ -14284,9 +14284,9 @@
           },
           "provider": {
             "type": "string",
-            "const": "NVIDIA",
+            "const": "Gemini",
             "title": "Provider",
-            "default": "NVIDIA"
+            "default": "Gemini"
           },
           "model": {
             "type": "string",
@@ -19408,7 +19408,7 @@
           "provider": {
             "type": "string",
             "enum": [
-              "NVIDIA",
+              "Gemini",
               "references"
             ],
             "title": "Provider"
