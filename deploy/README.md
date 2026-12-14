@@ -187,7 +187,7 @@ gh variable set AGETECH_CD_ENABLED --repo silversky621/AgeTech --body false
 ssh -N -p <port> -L 18081:127.0.0.1:18081 <user>@<host>
 ```
 
-브라우저는 `http://127.0.0.1:18081/docs`, Android 에뮬레이터는 `API_BASE_URL=http://10.0.2.2:18081`을 사용한다. 다른 PC·실제 휴대폰에서 접근하려면 서버에서 허용한 HTTPS 주소를 설정하고 APK를 다시 빌드한다. 카카오 로그인 callback은 앱의 Native 키·패키지·서명 키 해시 설정을 유지한다.
+브라우저는 `http://127.0.0.1:18081/api/v1/health/ready`(API 문서 `/docs`는 서버 `.env`에 `API_DOCS_ENABLED=true`를 넣고 API를 다시 띄울 때만 열린다), Android 에뮬레이터는 `API_BASE_URL=http://10.0.2.2:18081`을 사용한다. 다른 PC·실제 휴대폰에서 접근하려면 서버에서 허용한 HTTPS 주소를 설정하고 APK를 다시 빌드한다. 카카오 로그인 callback은 앱의 Native 키·패키지·서명 키 해시 설정을 유지한다.
 
 ## 로컬 검증과 운영 기록
 

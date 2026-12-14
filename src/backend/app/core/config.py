@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     gemini_ai_enabled: bool = False
     welfare_rag_enabled: bool = False
     data_retry_enabled: bool = False
+    # Convert published recipes in the background at startup (deploy/compose.yaml).
+    recipe_cache_warmup: bool = False
+    # Swagger UI, ReDoc and /openapi.json; deploy/compose.yaml turns them off.
+    api_docs_enabled: bool = True
     rag_embedding_url: str | None = None
     rag_embedding_token: SecretStr | None = Field(default=None, min_length=32)
     rag_embedding_timeout_seconds: float = Field(default=5, ge=1, le=15)

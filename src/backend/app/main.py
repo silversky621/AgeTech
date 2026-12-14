@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
+from threading import Thread
 from time import monotonic
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.admin import router as admin_router
 from app.api.admin_data import router as admin_data_router
@@ -25,6 +27,7 @@ from app.api.meal import router as meal_router
 from app.api.meal_plans import router as meal_plans_router
 from app.api.meals import router as meals_router
 from app.api.profile import router as profile_router
+from app.api.recipes import active_recipes, recipe_records
 from app.api.recipes import router as recipes_router
 from app.api.saved_recipes import router as saved_recipes_router
 from app.api.saved_welfare import router as saved_welfare_router
@@ -35,14 +38,27 @@ from app.api.usage import router as usage_router
 from app.api.welfare import router as welfare_router
 from app.core.ai_body_limit import AIBodyLimit
 from app.core.config import get_settings
-from app.core.database import engine
+from app.core.database import SessionLocal, engine
 from app.core.errors import error_response, register_error_handlers
 
 logger = logging.getLogger("uvicorn.error")
 
 
+def warm_recipe_records() -> None:
+    """Fill the recipe record cache so the first recommendation after a deploy
+    does not convert every published recipe (about 5 s) while the user waits."""
+    try:
+        with SessionLocal() as db:
+            count = len(recipe_records(db, active_recipes()))
+        logger.info("Recipe records cached count=%s", count)
+    except (SQLAlchemyError, ValueError) as error:
+        logger.warning("Recipe records warm-up failed error=%s", type(error).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if get_settings().recipe_cache_warmup:
+        Thread(target=warm_recipe_records, name="recipe-warmup", daemon=True).start()
     try:
         yield
     finally:
@@ -52,10 +68,14 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
 
+    docs = settings.api_docs_enabled
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
         lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
 
     register_error_handlers(app)

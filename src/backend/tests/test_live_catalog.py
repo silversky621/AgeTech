@@ -12,6 +12,7 @@ from test_auth import guest
 from test_public_data_import import corrections, snapshot
 from test_recipe_food_mapping import DAY2, MAP, RECIPES, load
 
+from app.api.recipes import active_recipes, recipe_records
 from app.core.database import get_db
 from app.jobs import map_recipe_foods
 from app.jobs.import_public_data import apply_import, prepare_import
@@ -216,8 +217,19 @@ def test_recipe_routes_use_active_revision_and_keep_missing_nutrients(api_db, tm
     )
     db.commit()
     assert client.get("/api/v1/recipes/1").json()["data"]["name"] == "새 쌀죽"
+    # Converted records are reused until the revision or its quality changes.
+    filtered = client.get("/api/v1/recipes?exclude_allergens=우유").json()["data"]
+    assert [item["name"] for item in filtered["items"]] == ["새 쌀죽"]
+    first = recipe_records(db, active_recipes())
+    again = recipe_records(db, active_recipes())
+    assert len(first) == 2 and all(a is b for a, b in zip(first, again, strict=True))
     recipe = db.scalar(select(Recipe).where(Recipe.source_id == "1"))
     revision = db.get(RecipeRevision, recipe.active_revision_id)
+    revision.quality_status = "flagged"
+    db.commit()
+    flagged = {r.recipe_id: r for r in recipe_records(db, active_recipes())}
+    assert flagged["1"].quality.status == "flagged"
+    assert flagged["2"] in again
     revision.quality_status = "hold"
     db.commit()
     assert client.get("/api/v1/recipes/1").status_code == 404

@@ -164,3 +164,20 @@ def test_openapi_and_swagger_are_available(client):
     }
     assert "500" in ready_responses
     assert client.get("/docs").status_code == 200
+
+
+def test_api_docs_can_be_turned_off(client, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    assert client.get("/docs").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
+
+    monkeypatch.setenv("API_DOCS_ENABLED", "false")
+    get_settings.cache_clear()
+    with TestClient(create_app()) as closed:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert closed.get(path).status_code == 404
+    get_settings.cache_clear()
