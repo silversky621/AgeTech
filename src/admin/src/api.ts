@@ -66,9 +66,15 @@ export function createAdminApi(
       const response = await send(url, {
         method: options.method ?? 'GET', headers,
         body: options.body === undefined ? options.rawBody : JSON.stringify(options.body),
-        credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+        // 같은 주소 프록시 앞의 Cloudflare Access는 로그인 쿠키가 있어야 /api/v1/*를 통과시킨다.
+        // 'same-origin'은 그 쿠키를 같은 주소에만 붙이고, 다른 origin의 API에는 보내지 않는다.
+        credentials: 'same-origin', redirect: 'manual', cache: 'no-store', referrerPolicy: 'no-referrer',
         signal: controller.signal,
       })
+      // 리디렉션은 따라가지 않는다. Access 확인이 만료되면 Access 로그인 페이지로 보내므로 새로고침을 안내한다.
+      if (response.type === 'opaqueredirect') {
+        throw new ApiError(0, 'Cloudflare 접속 확인이 만료됐습니다. 페이지를 새로고침해 다시 확인해 주세요.')
+      }
       if (!response.ok) {
         const login = path === '/api/v1/admin/login'
         throw new ApiError(response.status,

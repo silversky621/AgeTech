@@ -48,7 +48,7 @@ it('목록 인증과 숨김 요청의 실제 글 판본·처리 사유를 보낸
   expect(JSON.parse(patches(send)[0][1]!.body as string)).toEqual({ decision: 'hide', resolution: '공개 연락처 포함', expected_post_version: 3 })
   const headers = send.mock.calls[0][1]?.headers as Headers
   expect(headers.get('Authorization')).toBe('Bearer test-session')
-  expect(send.mock.calls[0][1]?.redirect).toBe('error')
+  expect(send.mock.calls[0][1]?.redirect).toBe('manual')
 })
 it('취소 확인에서는 쓰지 않고 기각은 별도 결정으로 처리한다', async () => {
   const { show, send } = fixture(); show()
