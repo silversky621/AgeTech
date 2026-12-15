@@ -10,9 +10,11 @@ approval (services.welfare_age_reading).
 
 The Gemini key is shared with the app's AI features (free tier, 2026-12: about 500
 requests a day per model). This job uses only the first configured model, so the
-app keeps its fallback models, reads at most --limit texts in any 24 hours, and
-stops at a rate limit that a one-minute wait does not clear. A failed reading is
-tried again on a later night, at most three times.
+app keeps its fallback models, and reads at most --limit texts per Gemini quota
+day, which also holds when the scheduled run starts hours late. It calls an
+overloaded model again after a short wait and stops at a rate limit that a
+one-minute wait does not clear. A failed reading is tried again on a later night,
+at most three times.
 """
 
 import argparse
@@ -21,6 +23,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -44,12 +47,16 @@ from app.services.welfare_catalog import active_welfare
 
 DEFAULT_LIMIT = 250
 MAX_ATTEMPTS = 3
-WINDOW = timedelta(hours=24)
+# Gemini's daily limits reset at midnight Pacific time (17:00 KST in winter).
+QUOTA_ZONE = ZoneInfo("America/Los_Angeles")
 # A failed or outdated reading waits for a later night, not the next retry run.
 RETRY_AFTER = timedelta(hours=20)
 # Free-tier flash-lite allows about 15 requests a minute.
 PACE_SECONDS = 5.0
 RATE_LIMIT_WAIT_SECONDS = 60.0
+# Gemini answers 503 "high demand" in bursts (2026-12-15: 4 of 7 calls, and 3 of
+# 4 calls succeeded minutes later), so an overloaded call is tried again twice.
+UNAVAILABLE_WAITS = (15.0, 30.0)
 # Gemini down: stop instead of using up the attempts of every waiting text.
 MAX_UNAVAILABLE_IN_A_ROW = 3
 TIMEOUT_SECONDS = 40
@@ -124,8 +131,13 @@ def read(settings, title: str, target: str) -> tuple[str, AgeReading]:
         raise ReadFailed("invalid") from None
 
 
+def quota_day_start(now: datetime) -> datetime:
+    """When Gemini's daily limits were last reset."""
+    return now.astimezone(QUOTA_ZONE).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def plan(db, now: datetime):
-    """Texts that need a reading, those due now, and readings tried in the window."""
+    """Texts that need a reading, those due now, and texts tried this quota day."""
     key = content_key(WelfareRevision.title, WelfareRevision.target_text)
     statement = active_welfare().with_only_columns(
         WelfareRevision.title,
@@ -153,7 +165,7 @@ def plan(db, now: datetime):
     used = db.scalar(
         select(func.count())
         .select_from(WelfareAgeReading)
-        .where(WelfareAgeReading.last_attempt_at > now - WINDOW)
+        .where(WelfareAgeReading.last_attempt_at >= quota_day_start(now))
     )
     due = [*sorted(new, key=lambda item: item[1:]), *retry, *outdated]
     return texts, due, used
@@ -201,7 +213,7 @@ def run(db, settings, limit, *, reader=read, sleep=time.sleep, clock=None):
         "reader_version": READER_VERSION,
         "needs_reading": len(texts),
         "due": len(due),
-        "read_in_last_24h": used,
+        "read_since_quota_reset": used,
         "limit": limit,
         "read": 0,
         "failed": 0,
@@ -214,15 +226,23 @@ def run(db, settings, limit, *, reader=read, sleep=time.sleep, clock=None):
 
     def call(title, target):
         nonlocal last_call
-        for wait in (0.0, RATE_LIMIT_WAIT_SECONDS):
+        wait, rate_limits, overloads = 0.0, 0, 0
+        while True:
             if last_call is not None:
                 sleep(max(wait, PACE_SECONDS - (time.monotonic() - last_call)))
             last_call = time.monotonic()
             try:
                 return reader(settings, title, target)
             except RateLimited:
-                continue
-        raise RateLimited
+                if rate_limits:
+                    raise
+                rate_limits, wait = 1, RATE_LIMIT_WAIT_SECONDS
+            except ReadFailed as failure:
+                retries_left = overloads < len(UNAVAILABLE_WAITS)
+                if str(failure) != "unavailable" or not retries_left:
+                    raise
+                wait = UNAVAILABLE_WAITS[overloads]
+                overloads += 1
 
     unavailable = 0
     for digest, title, target in due[:budget]:
@@ -270,7 +290,7 @@ def main(argv=None):
                 "status": "dry_run",
                 "needs_reading": len(texts),
                 "due": len(due),
-                "read_in_last_24h": used,
+                "read_since_quota_reset": used,
             }
         elif not settings.gemini_ai_enabled or settings.gemini_api_key is None:
             summary = {"status": "disabled"}

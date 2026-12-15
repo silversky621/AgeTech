@@ -130,12 +130,17 @@ def readings(admin_db, tmp_path):
 
 
 class Reader:
-    def __init__(self, answers=None):
+    def __init__(self, answers=None, busy=0):
         self.answers = answers or {}
+        # The first `busy` calls get Gemini's 503 "high demand".
+        self.busy = busy
         self.calls = []
 
     def __call__(self, settings, title, target):
         self.calls.append(title)
+        if self.busy:
+            self.busy -= 1
+            raise job.ReadFailed("unavailable")
         answer = self.answers.get(title, {LOAN[0]: LOAN_GROUPS}.get(title))
         if isinstance(answer, Exception):
             raise answer
@@ -184,7 +189,7 @@ def test_job_reads_each_unclear_text_once_within_the_daily_cap(readings):
         "reader_version": None,
         "needs_reading": 2,
         "due": 2,
-        "read_in_last_24h": 0,
+        "read_since_quota_reset": 0,
         "limit": 1,
         "read": 1,
         "failed": 0,
@@ -192,9 +197,13 @@ def test_job_reads_each_unclear_text_once_within_the_daily_cap(readings):
     }
     # Clear texts (교통 지원) are never sent; new texts go in title order.
     assert reader.calls == ["미소금융"] and sleeps == []
-    assert run(db, reader, limit=1)["status"] == "daily_limit"
+    # NOW is 19:30 Pacific time: the cap holds until Gemini's limits reset at
+    # midnight there, however late the scheduled run started.
+    same_day = NOW + timedelta(hours=4, minutes=29)
+    assert run(db, reader, limit=1, now=same_day)["status"] == "daily_limit"
     assert reader.calls == ["미소금융"]
-    later = run(db, reader, limit=1, now=NOW + timedelta(hours=25), sleeps=sleeps)
+    next_day = NOW + timedelta(hours=4, minutes=31)
+    later = run(db, reader, limit=1, now=next_day, sleeps=sleeps)
     assert later["read"] == 1 and reader.calls == ["미소금융", "장수수당"]
     rows = stored(db)
     assert set(rows) == {"미소금융", "장수수당"}
@@ -221,6 +230,31 @@ def test_job_waits_once_on_a_rate_limit_then_stops_without_storing(readings):
     assert stored(db) == {}
     refused = run(db, Reader({LOAN[0]: job.Refused("http_403")}))
     assert refused["status"] == "http_403" and stored(db) == {}
+
+
+def test_overloaded_model_is_called_again_after_short_waits(readings, monkeypatch):
+    db = readings.db
+    sleeps = []
+    reader = Reader(busy=2)
+    summary = run(db, reader, sleeps=sleeps)
+    assert (summary["status"], summary["read"], summary["failed"]) == ("ok", 2, 0)
+    assert reader.calls == ["미소금융", "미소금융", "미소금융", "장수수당"]
+    assert sleeps[:2] == list(job.UNAVAILABLE_WAITS)
+    assert stored(db)["미소금융"].attempts == 1
+    # Still overloaded after the waits: the text fails and waits for a later night,
+    # and texts failing like this in a row stop the run.
+    monkeypatch.setattr(job, "READER_VERSION", "welfare-age-ai-next")
+    monkeypatch.setattr(job, "MAX_UNAVAILABLE_IN_A_ROW", 1)
+    reader = Reader(busy=99)
+    summary = run(db, reader, now=NOW + timedelta(days=1))
+    assert (summary["status"], summary["read"], summary["failed"]) == (
+        "unavailable",
+        0,
+        1,
+    )
+    # Both texts are outdated; whichever comes first is called three times.
+    assert len(reader.calls) == 3 and len(set(reader.calls)) == 1
+    assert stored(db)[reader.calls[0]].error == "unavailable"
 
 
 def test_failed_readings_are_retried_on_later_nights_at_most_three_times(readings):
