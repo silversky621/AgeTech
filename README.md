@@ -13,6 +13,10 @@
 | 놀이터 | 기억력·순서 맞추기 게임, 공식기관 건강 영상 |
 | 관리자 웹 | 자료 품질 검수·수집 재시도·게시 관리·이용 현황 |
 
+## 설치
+
+Android 휴대폰에서 [최신 릴리스](https://github.com/silversky621/AgeTech/releases/latest)의 `agetech.apk`를 내려받아 설치합니다. 플레이 스토어를 거치지 않는 앱이라 설치할 때 '출처를 알 수 없는 앱' 허용이 필요합니다. 자세한 순서는 릴리스 설명에 있습니다.
+
 ## 사용하는 공공데이터
 
 식품안전나라 조리식품 레시피, 농식품정보누리(EPIS) 한식 레시피, 식품영양성분DB, 복지로 중앙부처·지자체 복지서비스, 전국 무료급식소, 농촌진흥청 이달의 식재료. 정기적으로 다시 받아 검증한 뒤에만 반영하고, 실패하면 이전 자료를 유지합니다.
@@ -35,7 +39,7 @@
 | 데이터·RAG | Python · uv · KURE-v1 임베딩 · 공공데이터 수집·검증·영양 매핑 파이프라인 |
 | AI | Google Gemini API(대화·사진·서류 글자 읽기) |
 | 관리자 웹 | React · TypeScript · Vite |
-| 배포 | Docker Compose · GitHub Actions |
+| 배포 | Docker Compose · GitHub Actions · Cloudflare(터널·Workers·Access) |
 
 ## 폴더 구조
 
@@ -66,10 +70,10 @@ uv run python -m agetech_data.refresh
 - 백엔드·DB: [src/backend/README.md](src/backend/README.md)
 - 앱: [src/frontend/README.md](src/frontend/README.md)
 - 관리자 웹: [src/admin/README.md](src/admin/README.md)
-- 배포: [deploy/README.md](deploy/README.md) — 개인 서버로 옮기는 중이라 자동 배포·자료 갱신은 꺼져 있습니다.
+- 배포: [deploy/README.md](deploy/README.md) — 개인 서버에서 운영합니다. main에 합치면 자동으로 배포하고, 공공데이터는 매일 새벽 다시 받습니다.
 
 ## 앞으로
 
-- 개인 서버 배포와 고정 주소
-- 복지 추천의 나이 조건을 원문 정규식 대신 구조화된 조건과 검수로 판단
+- 앱 소개·개인정보처리방침 페이지
+- 복지 추천의 나이 조건을 구조화된 조건과 검수로 판단. 지금은 지원 대상 원문을 읽어 나이가 분명히 안 맞을 때만 빼고, 애매하면 확인 안내를 붙여 보여 줍니다.
 - 실제 어르신 사용 검증 확대
