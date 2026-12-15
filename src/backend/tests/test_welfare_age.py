@@ -7,7 +7,7 @@ not match may hide one.
 
 import pytest
 
-from app.services.welfare_age import read_age
+from app.services.welfare_age import needs_reading, read_age, unsure_ages
 
 HIDE, NOTE, SHOW = "hide", "note", "show"
 
@@ -185,3 +185,17 @@ def test_no_case_hides_a_service_the_user_may_receive():
 def test_note_names_the_age_that_includes_the_user():
     rule = read_age("- 6~23세 이하 및 65세 이상 화성시민", "화성시 무상교통 사업", 70)
     assert (rule.fits, rule.certain, rule.cue) == (True, False, "65세 이상")
+
+
+def test_unclear_texts_are_exactly_those_read_age_is_unsure_of():
+    ages = range(121)
+    for title, target, _ in CASES:
+        unsure = [age for age in ages if not read_age(target, title, age).certain]
+        assert unsure_ages(target, title, ages) == unsure, title
+        cue = any(read_age(target, title, age).cue for age in ages)
+        assert needs_reading(target, title) == (bool(unsure) and cue), title
+    # Two clear conditions with different ranges are unsure only between them.
+    target = "만 65세 이상 및 80세 이상 노인"
+    assert unsure_ages(target, "교통 지원", [60, 70, 85]) == [70]
+    assert needs_reading(target, "교통 지원") is True
+    assert needs_reading("만 65세 이상", "교통 지원") is False

@@ -50,6 +50,7 @@ def test_age_matching_for_young_and_older_adults():
                 name=title,
                 target_text=target,
                 life_stages=stages.get(key, ["노년"]),
+                age_groups=None,
             ),
             "전국",
             "national",
@@ -245,7 +246,7 @@ def test_recommendations_rank_source_cues_without_determining_eligibility(welfar
     assert any("65" in reason for reason in data["items"][2]["reasons"])
     assert any("1인" in reason for reason in data["items"][2]["reasons"])
     assert any("확정하지" in warning for warning in data["warnings"])
-    assert data["rules_version"] == "welfare-candidates-v3"
+    assert data["rules_version"] == "welfare-candidates-v4"
     under_age = client.post(
         f"{BASE}/recommendations", json={"age": 50, "region": "대구"}
     ).json()["data"]
@@ -283,6 +284,7 @@ def test_candidates_project_full_rows_and_skip_replaced_revisions(welfare_db):
             "quality_flags": normalized.get("quality_flags") or [],
             "detail_status": revision.detail_state,
             "life_stages": normalized.get("life_stages") or [],
+            "age_groups": None,
         }
     held = db.get(WelfareRevision, revision_ids[0])
     held.quality_status = "hold"

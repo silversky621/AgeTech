@@ -9,11 +9,12 @@ from agetech_data.welfare.revision import SOURCES
 from sqlalchemy import Text, and_, column, func, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 
-from app.models import WelfareRevision, WelfareService
+from app.models import WelfareAgeReading, WelfareRevision, WelfareService
 from app.schemas.catalog import WelfareRecord
 from app.services.welfare_age import read_age
+from app.services.welfare_age_reading import content_key, decide
 
-RULES_VERSION = "welfare-candidates-v3"
+RULES_VERSION = "welfare-candidates-v4"
 _STORE_SUPPORT = re.compile(r"경로\s*우대\s*업소.*(?:보상|지원)")
 _OLDER_ADULT = 65
 # Source life-stage tags carry no published age range; trust "중장년" only for
@@ -128,6 +129,12 @@ _CANDIDATE_COLUMNS = (
     _STORED.c.period_end,
     _STORED.c.quality_flags,
     _STORED.c.life_stages,
+    WelfareAgeReading.groups.label("age_groups"),
+)
+_APPROVED_AGES = and_(
+    WelfareAgeReading.content_sha256
+    == content_key(WelfareRevision.title, WelfareRevision.target_text),
+    WelfareAgeReading.review_status == "approved",
 )
 
 
@@ -154,11 +161,13 @@ def welfare_candidates(db, statement) -> list[SimpleNamespace]:
             quality_flags=row.quality_flags or [],
             detail_status=row.detail_state,
             life_stages=row.life_stages or [],
+            # Groups of the admin-approved age reading of this text, if any.
+            age_groups=row.age_groups,
         )
         for row in db.execute(
-            statement.outerjoin(_STORED, true()).with_only_columns(
-                *_CANDIDATE_COLUMNS, maintain_column_froms=True
-            )
+            statement.outerjoin(_STORED, true())
+            .outerjoin(WelfareAgeReading, _APPROVED_AGES)
+            .with_only_columns(*_CANDIDATE_COLUMNS, maintain_column_froms=True)
         )
     ]
 
@@ -202,36 +211,58 @@ def matching_services(
     return [], [(candidate, "", candidate.scope) for candidate in current]
 
 
+def _age_check(candidate, age: int):
+    """(fits, note, score) for the applicant's age, or None to hide the service.
+
+    Hide only when the text clearly states the applicant's age and it does not
+    match, or when an admin-approved reading of an unclear text says so; an
+    unclear age condition otherwise stays visible with a note.
+    """
+    rule = read_age(candidate.target_text, candidate.name, age)
+    if not rule.certain and candidate.age_groups is not None:
+        decision = decide(
+            candidate.age_groups, age, candidate.name, candidate.target_text
+        )
+        if decision is not None:
+            if decision.hide:
+                return None
+            return decision.fits, decision.note, decision.score
+    if rule.certain and rule.fits is False:
+        return None
+    if rule.certain and rule.cue:
+        return (
+            rule.fits,
+            f"지원 대상 원문에 ‘{rule.cue}’ 안내가 있어요. 세부 조건을 확인해 주세요.",
+            1,
+        )
+    if rule.cue:
+        return (
+            rule.fits,
+            f"지원 대상 원문에 나이 조건(‘{rule.cue}’)이 있어요. "
+            "본인에게 해당하는지 확인해 주세요.",
+            0 if rule.fits else -1,
+        )
+    return rule.fits, None, 0
+
+
 def recommend_services(matches, age: int, lives_alone: bool | None):
     ranked = []
     for candidate, region_reason, region_scope in matches:
         if _STORE_SUPPORT.search(candidate.name):
             continue
-        reasons = [region_reason]
-        score = 0
-        age_rule = read_age(candidate.target_text, candidate.name, age)
-        # Hide only when the text clearly states the applicant's age and it does
-        # not match; an unclear age condition stays visible with a note.
-        if age_rule.certain and age_rule.fits is False:
+        checked = _age_check(candidate, age)
+        if checked is None:
             continue
+        fits, note, score = checked
         # The ingested catalog is tagged as older-adult services. For other ages,
         # require age evidence or a matching source life-stage tag.
         if age < _OLDER_ADULT and not (
-            age_rule.fits or (age in _MIDDLE_AGE and "중장년" in candidate.life_stages)
+            fits or (age in _MIDDLE_AGE and "중장년" in candidate.life_stages)
         ):
             continue
-        if age_rule.certain and age_rule.cue:
-            reasons.append(
-                f"지원 대상 원문에 ‘{age_rule.cue}’ 안내가 있어요. 세부 조건을 확인해 주세요."
-            )
-            score += 1
-        elif age_rule.cue:
-            reasons.append(
-                f"지원 대상 원문에 나이 조건(‘{age_rule.cue}’)이 있어요. "
-                "본인에게 해당하는지 확인해 주세요."
-            )
-            if not age_rule.fits:
-                score -= 1
+        reasons = [region_reason]
+        if note:
+            reasons.append(note)
         elif age < _OLDER_ADULT:
             reasons.append(
                 "복지로에서 중장년 대상으로도 분류된 사업이에요. 세부 조건을 확인해 주세요."

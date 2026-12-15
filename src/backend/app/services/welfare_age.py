@@ -83,20 +83,18 @@ def _cues(text: str):
         yield bound.start(), bound.end(), low, high
 
 
-def read_age(target: str | None, title: str, age: int) -> AgeEvidence:
-    text = target or ""
-    cues = sorted(_cues(text))
-    if not cues:
-        if _ANY_AGE.search(text):
-            return AgeEvidence(True, True, _ANY_AGE.search(text)[0])
-        return AgeEvidence(None, False, None)
+def _conditions(text: str, title: str) -> list[tuple[int, int, bool, str]]:
+    """(low, high, clear, cue) for each age expression in the target text.
 
+    clear: nothing around the expression suggests it is another person's age,
+    one target among several, or an exclusion.
+    """
     several_targets = (
         len(_ENUMERATION.findall(text)) >= 2 or len(_TARGET_HEADING.findall(text)) >= 2
     )
     care_title = _CARE_TITLE.search(title) is not None
-    verdicts = []
-    for start, end, low, high in cues:
+    conditions = []
+    for start, end, low, high in sorted(_cues(text)):
         before, after = _clause(text, start, end)
         clause = before + after
         clear = not (
@@ -106,8 +104,56 @@ def read_age(target: str | None, title: str, age: int) -> AgeEvidence:
             or _EXCLUSION.search(after)
             or len(_LIST_SEPARATOR.findall(clause)) >= 2
         )
-        verdicts.append((low <= age <= high, clear, text[start:end].strip()))
+        conditions.append((low, high, clear, text[start:end].strip()))
+    return conditions
 
+
+def age_expressions(text: str):
+    """(start, end, low, high) for each age expression in text, bounds inclusive."""
+    return _cues(text)
+
+
+def needs_reading(target: str | None, title: str) -> bool:
+    """True when read_age is unsure for at least one age.
+
+    That is an age that may belong to someone else or to one of several targets,
+    or clear conditions with different ranges (65세 이상 … 80세 이상 is unsure
+    at 70). These texts are left to an admin-approved reading
+    (services.welfare_age_reading).
+    """
+    conditions = _conditions(target or "", title)
+    return bool(conditions) and (
+        not all(clear for _, _, clear, _ in conditions)
+        or len({(low, high) for low, high, _, _ in conditions}) > 1
+    )
+
+
+def unsure_ages(target: str | None, title: str, ages) -> list[int]:
+    """The ages for which read_age(target, title, age) is not certain."""
+    text = target or ""
+    conditions = _conditions(text, title)
+    if not conditions:
+        return [] if _ANY_AGE.search(text) else list(ages)
+    if not all(clear for _, _, clear, _ in conditions):
+        return list(ages)
+    return [
+        age
+        for age in ages
+        if len({low <= age <= high for low, high, _, _ in conditions}) > 1
+    ]
+
+
+def read_age(target: str | None, title: str, age: int) -> AgeEvidence:
+    text = target or ""
+    conditions = _conditions(text, title)
+    if not conditions:
+        if _ANY_AGE.search(text):
+            return AgeEvidence(True, True, _ANY_AGE.search(text)[0])
+        return AgeEvidence(None, False, None)
+
+    verdicts = [
+        (low <= age <= high, clear, cue) for low, high, clear, cue in conditions
+    ]
     fits = {fit for fit, _, _ in verdicts}
     certain = all(clear for _, clear, _ in verdicts) and len(fits) == 1
     if certain:
