@@ -10,7 +10,7 @@ approval (services.welfare_age_reading).
 
 The Gemini key is shared with the app's AI features (free tier, 2026-12: about 500
 requests a day per model). This job uses only the first configured model, so the
-app keeps its fallback models, reads at most --limit texts in any 24 hours, and
+app keeps its fallback models, reads at most --limit texts in any 20 hours, and
 stops at a rate limit that a one-minute wait does not clear. A failed reading is
 tried again on a later night, at most three times.
 """
@@ -44,7 +44,10 @@ from app.services.welfare_catalog import active_welfare
 
 DEFAULT_LIMIT = 250
 MAX_ATTEMPTS = 3
-WINDOW = timedelta(hours=24)
+# Shorter than a day: the previous night's readings are stored minutes after its
+# start, so a 24-hour window would still count them at the next night's start.
+# A second run the same day (a retry) still shares the night's limit.
+WINDOW = timedelta(hours=20)
 # A failed or outdated reading waits for a later night, not the next retry run.
 RETRY_AFTER = timedelta(hours=20)
 # Free-tier flash-lite allows about 15 requests a minute.
@@ -201,7 +204,7 @@ def run(db, settings, limit, *, reader=read, sleep=time.sleep, clock=None):
         "reader_version": READER_VERSION,
         "needs_reading": len(texts),
         "due": len(due),
-        "read_in_last_24h": used,
+        "read_in_last_20h": used,
         "limit": limit,
         "read": 0,
         "failed": 0,
@@ -270,7 +273,7 @@ def main(argv=None):
                 "status": "dry_run",
                 "needs_reading": len(texts),
                 "due": len(due),
-                "read_in_last_24h": used,
+                "read_in_last_20h": used,
             }
         elif not settings.gemini_ai_enabled or settings.gemini_api_key is None:
             summary = {"status": "disabled"}

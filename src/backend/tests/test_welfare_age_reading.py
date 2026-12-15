@@ -184,7 +184,7 @@ def test_job_reads_each_unclear_text_once_within_the_daily_cap(readings):
         "reader_version": None,
         "needs_reading": 2,
         "due": 2,
-        "read_in_last_24h": 0,
+        "read_in_last_20h": 0,
         "limit": 1,
         "read": 1,
         "failed": 0,
@@ -194,7 +194,9 @@ def test_job_reads_each_unclear_text_once_within_the_daily_cap(readings):
     assert reader.calls == ["미소금융"] and sleeps == []
     assert run(db, reader, limit=1)["status"] == "daily_limit"
     assert reader.calls == ["미소금융"]
-    later = run(db, reader, limit=1, now=NOW + timedelta(hours=25), sleeps=sleeps)
+    # The next night may start a little earlier than the last readings were stored.
+    night = NOW + timedelta(hours=23, minutes=50)
+    later = run(db, reader, limit=1, now=night, sleeps=sleeps)
     assert later["read"] == 1 and reader.calls == ["미소금융", "장수수당"]
     rows = stored(db)
     assert set(rows) == {"미소금융", "장수수당"}
