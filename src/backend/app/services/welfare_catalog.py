@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 from agetech_data.welfare.query import SCOPE_ORDER, services_for
 from agetech_data.welfare.revision import SOURCES
-from sqlalchemy import and_, or_, select
+from sqlalchemy import Text, and_, column, func, or_, select, true
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models import WelfareRevision, WelfareService
 from app.schemas.catalog import WelfareRecord
@@ -89,34 +90,101 @@ def welfare_record(service: WelfareService, revision: WelfareRevision) -> Welfar
 
 
 def region_scope(service: WelfareService, revision: WelfareRevision) -> str:
+    return _region_scope(service.scope, revision.normalized["scope"])
+
+
+def _region_scope(service_scope: str, normalized_scope: str | None) -> str:
     # Earlier central imports stored "central_nationwide" in normalized.scope.
-    if service.scope == "central_nationwide":
+    if service_scope == "central_nationwide":
         return "national"
-    return revision.normalized["scope"]
+    return normalized_scope
 
 
-def matching_services(rows, region: str | None, district: str | None, as_of: date):
+# jsonb_to_record reads the stored JSON once per row, while ->> decompresses it
+# again for every key (41 ms against 88 ms for the whole catalog on the server).
+_STORED = (
+    func.jsonb_to_record(WelfareRevision.normalized)
+    .table_valued(
+        column("ctpv", Text),
+        column("sgg", Text),
+        column("scope", Text),
+        column("period_end", Text),
+        column("quality_flags", JSONB),
+        column("life_stages", JSONB),
+    )
+    .render_derived(name="stored", with_types=True)
+    .lateral()
+)
+_CANDIDATE_COLUMNS = (
+    WelfareRevision.id.label("revision_id"),
+    WelfareService.source_id,
+    WelfareService.scope,
+    WelfareRevision.title,
+    WelfareRevision.target_text,
+    WelfareRevision.detail_state,
+    _STORED.c.ctpv,
+    _STORED.c.sgg,
+    _STORED.c.scope.label("normalized_scope"),
+    _STORED.c.period_end,
+    _STORED.c.quality_flags,
+    _STORED.c.life_stages,
+)
+
+
+def welfare_candidates(db, statement) -> list[SimpleNamespace]:
+    """The fields regional matching and ranking read, for each row of an
+    active_welfare() statement.
+
+    Loading whole revisions (with the raw and normalized source data, about 5 MB
+    for the 1,471 services on the server) took about 380 ms (2026-12-15), so only
+    the rows shown are loaded in full, by welfare_rows.
+    """
     # Project the stored revision, rather than normalize its raw data again under
     # possibly newer rules. services_for only reads these regional/period fields.
-    candidates = [
+    return [
         SimpleNamespace(
-            row=row,
-            serv_id=service.source_id,
-            name=revision.title,
-            ctpv=revision.normalized.get("ctpv"),
-            sgg=revision.normalized.get("sgg"),
-            scope=region_scope(service, revision),
-            period_end=revision.normalized.get("period_end"),
-            quality_flags=revision.normalized.get("quality_flags", []),
-            detail_status=revision.detail_state,
+            revision_id=row.revision_id,
+            serv_id=row.source_id,
+            name=row.title,
+            target_text=row.target_text,
+            ctpv=row.ctpv,
+            sgg=row.sgg,
+            scope=_region_scope(row.scope, row.normalized_scope),
+            period_end=row.period_end,
+            quality_flags=row.quality_flags or [],
+            detail_status=row.detail_state,
+            life_stages=row.life_stages or [],
         )
-        for row in rows
-        for service, revision in [row]
+        for row in db.execute(
+            statement.outerjoin(_STORED, true()).with_only_columns(
+                *_CANDIDATE_COLUMNS, maintain_column_froms=True
+            )
+        )
     ]
+
+
+def welfare_rows(db, revision_ids) -> dict:
+    """(service, revision) by revision id, for revisions that are still active.
+
+    A revision replaced or held since its candidate was read is left out.
+    """
+    if not revision_ids:
+        return {}
+    return {
+        revision.id: (service, revision)
+        for service, revision in db.execute(
+            active_welfare().where(WelfareRevision.id.in_(revision_ids))
+        )
+    }
+
+
+def matching_services(
+    candidates, region: str | None, district: str | None, as_of: date
+):
     if region is not None:
         query, matches = services_for(candidates, region, district, as_of=as_of)
         return query.notes, [
-            (match["record"].row, match["reason"], match["match"]) for match in matches
+            (match["record"], match["reason"], match["match"]) for match in matches
         ]
     # Without a regional filter the catalog includes all regions, but never
     # promotes a service whose recorded end date has already passed.
@@ -131,27 +199,25 @@ def matching_services(rows, region: str | None, district: str | None, as_of: dat
         )
     ]
     current.sort(key=lambda candidate: (candidate.name, candidate.serv_id))
-    return [], [(candidate.row, "", candidate.scope) for candidate in current]
+    return [], [(candidate, "", candidate.scope) for candidate in current]
 
 
 def recommend_services(matches, age: int, lives_alone: bool | None):
     ranked = []
-    for row, region_reason, region_scope in matches:
-        _, revision = row
-        if _STORE_SUPPORT.search(revision.title):
+    for candidate, region_reason, region_scope in matches:
+        if _STORE_SUPPORT.search(candidate.name):
             continue
         reasons = [region_reason]
         score = 0
-        age_rule = read_age(revision.target_text, revision.title, age)
+        age_rule = read_age(candidate.target_text, candidate.name, age)
         # Hide only when the text clearly states the applicant's age and it does
         # not match; an unclear age condition stays visible with a note.
         if age_rule.certain and age_rule.fits is False:
             continue
-        stages = (revision.normalized or {}).get("life_stages") or []
         # The ingested catalog is tagged as older-adult services. For other ages,
         # require age evidence or a matching source life-stage tag.
         if age < _OLDER_ADULT and not (
-            age_rule.fits or (age in _MIDDLE_AGE and "중장년" in stages)
+            age_rule.fits or (age in _MIDDLE_AGE and "중장년" in candidate.life_stages)
         ):
             continue
         if age_rule.certain and age_rule.cue:
@@ -171,14 +237,12 @@ def recommend_services(matches, age: int, lives_alone: bool | None):
                 "복지로에서 중장년 대상으로도 분류된 사업이에요. 세부 조건을 확인해 주세요."
             )
         if lives_alone is True and _ALONE.search(
-            f"{revision.title} {revision.target_text}"
+            f"{candidate.name} {candidate.target_text}"
         ):
             reasons.append(
                 "독거·1인 가구 관련 안내가 있어요. 세부 조건을 확인해 주세요."
             )
             score += 1
-        ranked.append((SCOPE_ORDER[region_scope], -score, row, reasons))
-    ranked.sort(
-        key=lambda item: (item[0], item[1], item[2][1].title, item[2][0].source_id)
-    )
-    return [(row, reasons) for _, _, row, reasons in ranked]
+        ranked.append((SCOPE_ORDER[region_scope], -score, candidate, reasons))
+    ranked.sort(key=lambda item: (item[0], item[1], item[2].name, item[2].serv_id))
+    return [(candidate, reasons) for _, _, candidate, reasons in ranked]

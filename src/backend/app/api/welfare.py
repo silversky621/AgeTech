@@ -24,7 +24,9 @@ from app.services.welfare_catalog import (
     active_welfare,
     matching_services,
     recommend_services,
+    welfare_candidates,
     welfare_record,
+    welfare_rows,
 )
 
 router = APIRouter(
@@ -66,18 +68,24 @@ def list_welfare(
         )
     try:
         _, matches = matching_services(
-            db.execute(stmt).all(),
+            welfare_candidates(db, stmt),
             query.region,
             query.district,
             datetime.now(KST).date(),
         )
+        page = [
+            candidate.revision_id
+            for candidate, _, _ in matches[query.offset : query.offset + query.limit]
+        ]
+        rows = welfare_rows(db, page)
     except SQLAlchemyError:
         raise unavailable() from None
     return WelfareListResponse(
         data=Page(
             items=[
-                welfare_record(*row)
-                for row, _, _ in matches[query.offset : query.offset + query.limit]
+                welfare_record(*rows[revision_id])
+                for revision_id in page
+                if revision_id in rows
             ],
             limit=query.limit,
             offset=query.offset,
@@ -98,14 +106,15 @@ def recommend_welfare(
     now = datetime.now(UTC)
     try:
         notes, matches = matching_services(
-            db.execute(active_welfare()).all(),
+            welfare_candidates(db, active_welfare()),
             body.region,
             body.district,
             now.astimezone(KST).date(),
         )
+        ranked = recommend_services(matches, body.age, body.lives_alone)[: body.limit]
+        rows = welfare_rows(db, [candidate.revision_id for candidate, _ in ranked])
     except SQLAlchemyError:
         raise unavailable() from None
-    ranked = recommend_services(matches, body.age, body.lives_alone)
     warnings = [
         "확인해 볼 만한 복지 사업 안내예요. 수급 자격이나 현재 신청 가능 여부를 확정하지 않아요.",
         "지원 대상 원문에 본인 나이 기준이 분명할 때만 나이가 맞지 않는 사업을 뺐어요. 나이 조건이 애매한 사업은 함께 보여 드려요.",
@@ -119,8 +128,11 @@ def recommend_welfare(
     return WelfareRecommendationResponse(
         data=RecommendationResult(
             items=[
-                Recommendation(item=welfare_record(*row), reasons=reasons)
-                for row, reasons in ranked[: body.limit]
+                Recommendation(
+                    item=welfare_record(*rows[candidate.revision_id]), reasons=reasons
+                )
+                for candidate, reasons in ranked
+                if candidate.revision_id in rows
             ],
             evaluated_at=now,
             rules_version=RULES_VERSION,
