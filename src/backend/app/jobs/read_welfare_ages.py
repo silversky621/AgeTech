@@ -205,6 +205,8 @@ def run(db, settings, limit, *, reader=read, sleep=time.sleep, clock=None):
         "limit": limit,
         "read": 0,
         "failed": 0,
+        # Reviewed by an admin meanwhile, or stored by another run.
+        "skipped": 0,
     }
     if due and not budget:
         summary["status"] = "daily_limit"
@@ -245,8 +247,7 @@ def run(db, settings, limit, *, reader=read, sleep=time.sleep, clock=None):
             error=error,
             now=clock(),
         )
-        if stored:
-            summary["failed" if error else "read"] += 1
+        summary[("failed" if error else "read") if stored else "skipped"] += 1
         unavailable = unavailable + 1 if error == "unavailable" else 0
         if unavailable >= MAX_UNAVAILABLE_IN_A_ROW:
             summary["status"] = "unavailable"

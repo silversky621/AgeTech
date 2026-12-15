@@ -188,6 +188,7 @@ def test_job_reads_each_unclear_text_once_within_the_daily_cap(readings):
         "limit": 1,
         "read": 1,
         "failed": 0,
+        "skipped": 0,
     }
     # Clear texts (교통 지원) are never sent; new texts go in title order.
     assert reader.calls == ["미소금융"] and sleeps == []

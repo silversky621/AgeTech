@@ -41,7 +41,8 @@ class WelfareAgeReading(Base):
     target_text: Mapped[str] = mapped_column(Text)
     reader_version: Mapped[str] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(64))
-    groups: Mapped[list | None] = mapped_column(JSONB)
+    # None is SQL NULL (a failed reading), not a JSON null.
+    groups: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
     problems: Mapped[list] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(String(32))
     attempts: Mapped[int] = mapped_column(Integer)

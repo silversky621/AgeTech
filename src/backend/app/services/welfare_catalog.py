@@ -116,6 +116,17 @@ _STORED = (
     .render_derived(name="stored", with_types=True)
     .lateral()
 )
+# Groups of the admin-approved age reading of the same title and target text.
+_APPROVED_AGES = (
+    select(WelfareAgeReading.groups)
+    .where(
+        WelfareAgeReading.content_sha256
+        == content_key(WelfareRevision.title, WelfareRevision.target_text),
+        WelfareAgeReading.review_status == "approved",
+    )
+    .correlate(WelfareRevision)
+    .scalar_subquery()
+)
 _CANDIDATE_COLUMNS = (
     WelfareRevision.id.label("revision_id"),
     WelfareService.source_id,
@@ -129,12 +140,7 @@ _CANDIDATE_COLUMNS = (
     _STORED.c.period_end,
     _STORED.c.quality_flags,
     _STORED.c.life_stages,
-    WelfareAgeReading.groups.label("age_groups"),
-)
-_APPROVED_AGES = and_(
-    WelfareAgeReading.content_sha256
-    == content_key(WelfareRevision.title, WelfareRevision.target_text),
-    WelfareAgeReading.review_status == "approved",
+    _APPROVED_AGES.label("age_groups"),
 )
 
 
@@ -161,13 +167,12 @@ def welfare_candidates(db, statement) -> list[SimpleNamespace]:
             quality_flags=row.quality_flags or [],
             detail_status=row.detail_state,
             life_stages=row.life_stages or [],
-            # Groups of the admin-approved age reading of this text, if any.
             age_groups=row.age_groups,
         )
         for row in db.execute(
-            statement.outerjoin(_STORED, true())
-            .outerjoin(WelfareAgeReading, _APPROVED_AGES)
-            .with_only_columns(*_CANDIDATE_COLUMNS, maintain_column_froms=True)
+            statement.outerjoin(_STORED, true()).with_only_columns(
+                *_CANDIDATE_COLUMNS, maintain_column_froms=True
+            )
         )
     ]
 
