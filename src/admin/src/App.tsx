@@ -7,6 +7,7 @@ import TopicRequests from './components/TopicRequests'
 import CommunityReports from './components/CommunityReports'
 import QualityReviews from './components/QualityReviews'
 import SourceContents from './components/SourceContents'
+import WelfareAges from './components/WelfareAges'
 import type { AdminConnection } from './components/AccessBoundary'
 
 const pages = {
@@ -31,6 +32,10 @@ const pages = {
   quality: {
     title: '품질 검토',
     description: '누락·중복·형식 오류 등 데이터 품질을 검토합니다.',
+  },
+  ages: {
+    title: '복지 나이 검수',
+    description: 'AI가 정리한 복지 사업의 나이 조건을 확인하고 추천에 쓸지 정합니다.',
   },
   requests: {
     title: '주제 요청',
@@ -132,7 +137,7 @@ export default function App({ connection }: { connection: AdminConnection }) {
 
         <p className="notice">
           서버에서 확인한 관리자 세션으로 접속했습니다. 수집 현황은 실제 API를 사용합니다.
-          생활 가이드 검수·게시, 주제 요청 답변과 원천 데이터 품질 검토를 서버에 기록합니다.
+          생활 가이드 검수·게시, 주제 요청 답변, 원천 데이터 품질 검토와 복지 나이 조건 검수를 서버에 기록합니다.
         </p>
 
         {page === 'overview' ? (
@@ -147,7 +152,7 @@ export default function App({ connection }: { connection: AdminConnection }) {
                 </a>
               ))}
           </div>
-        ) : page === 'sources' ? <SourceContents key={connection.session.token} connection={connection} onDirtyChange={setSourceDirty} /> : page === 'usage' ? <UsageDashboard key={connection.session.token} connection={connection} /> : page === 'community' ? <CommunityReports key={connection.session.token} connection={connection} onDirtyChange={setCommunityDirty} /> : page === 'collections' ? <Collections key={connection.session.token} connection={connection} onDirtyChange={setCollectionDirty} /> : page === 'contents' ? <Guides connection={connection} onDirtyChange={setGuideDirty} /> : page === 'requests' ? <TopicRequests key={connection.session.userId} connection={connection} onDirtyChange={setTopicDirty} /> : (
+        ) : page === 'sources' ? <SourceContents key={connection.session.token} connection={connection} onDirtyChange={setSourceDirty} /> : page === 'usage' ? <UsageDashboard key={connection.session.token} connection={connection} /> : page === 'community' ? <CommunityReports key={connection.session.token} connection={connection} onDirtyChange={setCommunityDirty} /> : page === 'collections' ? <Collections key={connection.session.token} connection={connection} onDirtyChange={setCollectionDirty} /> : page === 'contents' ? <Guides connection={connection} onDirtyChange={setGuideDirty} /> : page === 'requests' ? <TopicRequests key={connection.session.userId} connection={connection} onDirtyChange={setTopicDirty} /> : page === 'ages' ? <WelfareAges key={connection.session.token} connection={connection} /> : (
           <QualityReviews key={connection.session.token} connection={connection} onDirtyChange={setQualityDirty} />
         )}
       </main>
