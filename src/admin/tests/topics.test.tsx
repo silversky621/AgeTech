@@ -52,7 +52,7 @@ it('종류·상태·검색 조건과 본 판본을 보내고 조회에는 같은
   expect(Object.fromEntries(new URL(url.toString()).searchParams)).toEqual({ q: '글씨', kind: 'life_guide', status: 'received', limit: '20', offset: '20' })
   expect((options?.headers as Headers).get('Authorization')).toBe('Bearer owner')
   expect(options?.cache).toBe('no-store')
-  expect(options?.redirect).toBe('error')
+  expect(options?.redirect).toBe('manual')
   const record = await topics.review(requestId, 1, { status: 'reviewing', reply: null, guide_id: null })
   expect(record.version).toBe(2)
   expect(JSON.parse(putCalls(send)[0][1]!.body as string)).toEqual({ expected_version: 1, status: 'reviewing', reply: null, guide_id: null })

@@ -20,7 +20,7 @@ describe('관리자 API 경계', () => {
         'https://admin.example.test/api/v1/admin/login', 'https://admin.example.test/api/v1/admin/me',
       ])
       for (const [, options] of send.mock.calls) {
-        expect(options).toMatchObject({ redirect: 'error', credentials: 'omit', cache: 'no-store' })
+        expect(options).toMatchObject({ redirect: 'manual', credentials: 'same-origin', cache: 'no-store' })
       }
     } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals() }
   })
@@ -42,7 +42,15 @@ describe('관리자 API 경계', () => {
     const result = await createAdminApi('https://example.test', send).requestJson('/api/v1/admin/me', { headers: { Authorization: `Bearer ${token}` } })
     expect(result).toEqual({ data: { role: 'admin' }, meta: { request_id: 'fixture' } })
     expect((send.mock.calls[0][1]?.headers as Headers).get('Authorization')).toBe(`Bearer ${token}`)
-    expect(send.mock.calls[0][1]?.redirect).toBe('error')
+    expect(send.mock.calls[0][1]?.redirect).toBe('manual')
+  })
+  it('Cloudflare Access 확인이 만료돼 돌려보내면 따라가지 않고 새로고침을 안내한다', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue({ type: 'opaqueredirect', ok: false, status: 0 } as Response)
+    const error = await createAdminApi('https://example.test', send).login('admin', 'fixture').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(0)
+    expect((error as Error).message).toContain('새로고침')
+    expect(send).toHaveBeenCalledTimes(1)
   })
   it.each(['', 'http://public.test', 'https://user:fixture@example.test', 'https://example.test/api', 'https://example.test?q=x', 'javascript:bad'])('잘못된 서버 주소에는 비밀번호를 보내지 않는다: %s', async (base) => {
     const send = vi.fn<typeof fetch>()
@@ -68,7 +76,7 @@ describe('관리자 API 경계', () => {
     expect((send.mock.calls[0][1]!.headers as Headers).has('Authorization')).toBe(false)
     expect((send.mock.calls[1][1]!.headers as Headers).get('Authorization')).toBe(`Bearer ${token}`)
     for (const [, options] of send.mock.calls) {
-      expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' })
+      expect(options).toMatchObject({ credentials: 'same-origin', redirect: 'manual', cache: 'no-store', referrerPolicy: 'no-referrer' })
     }
   })
 

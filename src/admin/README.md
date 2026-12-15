@@ -7,6 +7,7 @@
 - Cloudflare 대시보드 Workers & Pages에서 이 저장소를 Git으로 연결한다. 이름 `agetech-admin`, Root directory `src/admin`, 빌드 명령 `npm run build:cloudflare`, 배포 명령 `npx wrangler deploy`, 운영 브랜치 `main`, 빌드 감시 경로 `src/admin/*`. 환경변수는 넣지 않는다.
 - `build:cloudflare`는 `--mode cloudflare`로 빌드해 `VITE_API_SAME_ORIGIN_PROXY=true`를 켠다(`vite.config.ts`). 브라우저는 현재 주소의 `/api/v1/*`로만 요청하고, Worker가 그 요청만 운영 API `https://agetech-api.jaychoi.dev`로 넘긴다. 같은 주소라 백엔드 CORS 변경이 필요 없고, API 응답은 브라우저·CDN에 캐시하지 않는다. 명시적인 `VITE_API_BASE_URL`이 있으면 그 설정이 우선하며, 직접 API를 호출하는 구성에서는 서버 `CORS_ORIGINS` 등록이 필요하다.
 - 접속 주소는 `agetech-admin.jaychoi.dev` 하나다(`workers_dev`·`preview_urls` 끔). 그 앞에 Cloudflare Access(Zero Trust → Access → Applications, 허용 이메일만)를 둔다. 앱 자체 관리자 로그인은 그 안쪽의 두 번째 잠금이다.
+- Access는 `/api/v1/*` 요청에도 Access 로그인 쿠키를 요구한다. 그래서 API 요청은 그 쿠키를 같은 주소에만 붙이고(`credentials: 'same-origin'`), 리디렉션은 따라가지 않는다. Access 확인이 만료되면 화면에서 새로고침을 안내한다. Worker는 쿠키와 `Cf-Access-Jwt-Assertion`을 지우고 운영 API로 넘긴다.
 - 운영 API 주소가 바뀌면 `worker/index.js`의 `API_ORIGIN`을 수정하고 다시 배포한다. 관리자 계정은 운영 서버에서 `src/backend/README.md`의 `provision_admin` 명령으로 만든다(기본 계정 없음).
 - Cloudflare 로그인 토큰·`.wrangler` 폴더·`.env*` 파일은 저장소나 배포 소스에 포함하지 않는다. 관리자 비밀번호와 서버 AI 키는 프론트 환경변수로 등록하지 않는다.
 
