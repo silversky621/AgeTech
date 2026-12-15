@@ -93,8 +93,7 @@ def test_decide_hides_only_when_no_group_takes_the_age():
     assert "가족 나이 조건(‘85세 이상’)" in family.note
     # Long pieces lose their list marker and are cut to 40 characters.
     piece = (
-        "- 수급자 또는 차상위계층 중 장기간 입원을 요하여 "
-        "간병이 필요한 홀로 사는 노인"
+        "- 수급자 또는 차상위계층 중 장기간 입원을 요하여 간병이 필요한 홀로 사는 노인"
     )
     note = decide([group([piece])], 70, "간병비", piece).note
     assert "(‘수급자 또는 차상위계층" in note and "…’)도 있어요" in note

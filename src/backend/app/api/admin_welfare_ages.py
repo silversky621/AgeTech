@@ -94,9 +94,7 @@ def list_readings(
     if query.state == "unusable":
         rows = [row for row in rows if not usable(row)]
     else:
-        rows = [
-            row for row in rows if usable(row) and row.review_status == query.state
-        ]
+        rows = [row for row in rows if usable(row) and row.review_status == query.state]
     if query.q:
         needle = query.q.casefold()
         rows = [row for row in rows if needle in row.title.casefold()]
