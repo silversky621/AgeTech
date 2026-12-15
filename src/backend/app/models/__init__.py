@@ -49,3 +49,4 @@ from app.models.user_data import (  # noqa: F401
     ShoppingCheck,
 )
 from app.models.welfare import WelfareNotice, WelfareRevision, WelfareService  # noqa: F401
+from app.models.welfare_age import WelfareAgeReading  # noqa: F401

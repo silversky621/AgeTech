@@ -23,6 +23,8 @@ model's memory does not leak into the next step):
   rag_export             agetech_data.rag.export                  (RAG python: index -> rag_chunk.csv)
   rag_load               app.jobs.load_rag_index --apply          (bind to published rows, activate; no psql)
   rag_load_verify        app.jobs.load_rag_index --verify         (with --verify)
+  welfare_age_readings   app.jobs.read_welfare_ages --apply       (Gemini, at most 250 texts a day;
+                         used by recommendations only after admin approval)
 
 Rules:
 - Every import is idempotent (same snapshot -> already imported), so the whole command can be rerun.
@@ -227,6 +229,11 @@ def build_steps(
                     needs=("rag_load",),
                 )
             )
+    # Unclear welfare age conditions, read by Gemini under a daily cap; they change
+    # recommendations only after admin approval.
+    steps.append(
+        Step("welfare_age_readings", ("-m", "app.jobs.read_welfare_ages", "--apply"))
+    )
     steps.append(Step("prune_usage_events", ("-m", "app.jobs.prune_usage_events")))
     return steps
 
