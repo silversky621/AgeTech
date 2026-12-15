@@ -17,7 +17,13 @@ from app.core.auth import AuthContext, current_auth
 from app.core.database import get_db
 from app.jobs.import_welfare import apply_import, prepare_import
 from app.models import SavedWelfareService, WelfareRevision, WelfareService
-from app.services.welfare_catalog import recommend_services
+from app.services.welfare_catalog import (
+    active_welfare,
+    recommend_services,
+    region_scope,
+    welfare_candidates,
+    welfare_rows,
+)
 
 BASE = "/api/v1/welfare"
 SAVED = "/api/v1/saved-welfare"
@@ -39,13 +45,11 @@ def test_age_matching_for_young_and_older_adults():
     stages = {"middle": ["중장년", "노년"]}
     candidates = [
         (
-            (
-                SimpleNamespace(source_id=key),
-                SimpleNamespace(
-                    title=title,
-                    target_text=target,
-                    normalized={"life_stages": stages.get(key, ["노년"])},
-                ),
+            SimpleNamespace(
+                serv_id=key,
+                name=title,
+                target_text=target,
+                life_stages=stages.get(key, ["노년"]),
             ),
             "전국",
             "national",
@@ -55,7 +59,8 @@ def test_age_matching_for_young_and_older_adults():
 
     def found(age):
         return {
-            row[0].source_id for row, _ in recommend_services(candidates, age, None)
+            candidate.serv_id
+            for candidate, _ in recommend_services(candidates, age, None)
         }
 
     assert found(20) == {"young", "all"}
@@ -67,18 +72,20 @@ def test_age_matching_for_young_and_older_adults():
     assert found(100) == {"all", "senior", "unknown", "longevity", "middle", "care"}
 
     reasons = dict(
-        (row[0].source_id, reasons)
-        for row, reasons in recommend_services(candidates, 70, None)
+        (candidate.serv_id, reasons)
+        for candidate, reasons in recommend_services(candidates, 70, None)
     )
     assert reasons["senior"][-1].startswith("지원 대상 원문에 ‘만 65세 이상’")
     assert "본인에게 해당하는지 확인해 주세요" in reasons["care"][-1]
     middle = dict(
-        (row[0].source_id, reasons)
-        for row, reasons in recommend_services(candidates, 60, None)
+        (candidate.serv_id, reasons)
+        for candidate, reasons in recommend_services(candidates, 60, None)
     )["middle"]
     assert middle[-1].startswith("복지로에서 중장년 대상으로도 분류된")
     # Clear matches rank before unclear ones in the same region.
-    order = [row[0].source_id for row, _ in recommend_services(candidates, 70, None)]
+    order = [
+        candidate.serv_id for candidate, _ in recommend_services(candidates, 70, None)
+    ]
     assert order.index("senior") < order.index("care")
 
 
@@ -253,6 +260,35 @@ def test_recommendations_rank_source_cues_without_determining_eligibility(welfar
     assert len(unknown["items"]) == 1
     assert unknown["items"][0]["item"]["region_scope"] == "national"
     assert any("알 수 없는" in warning for warning in unknown["warnings"])
+
+
+def test_candidates_project_full_rows_and_skip_replaced_revisions(welfare_db):
+    _, db = welfare_db
+    candidates = welfare_candidates(db, active_welfare())
+    revision_ids = [candidate.revision_id for candidate in candidates]
+    rows = welfare_rows(db, revision_ids)
+    assert len(candidates) == len(rows) == 6
+    for candidate in candidates:
+        service, revision = rows[candidate.revision_id]
+        normalized = revision.normalized
+        assert vars(candidate) == {
+            "revision_id": revision.id,
+            "serv_id": service.source_id,
+            "name": revision.title,
+            "target_text": revision.target_text,
+            "ctpv": normalized.get("ctpv"),
+            "sgg": normalized.get("sgg"),
+            "scope": region_scope(service, revision),
+            "period_end": normalized.get("period_end"),
+            "quality_flags": normalized.get("quality_flags") or [],
+            "detail_status": revision.detail_state,
+            "life_stages": normalized.get("life_stages") or [],
+        }
+    held = db.get(WelfareRevision, revision_ids[0])
+    held.quality_status = "hold"
+    db.commit()
+    assert set(welfare_rows(db, revision_ids)) == set(revision_ids[1:])
+    assert welfare_rows(db, []) == {}
 
 
 @pytest.mark.parametrize(
