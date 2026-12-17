@@ -42,8 +42,10 @@ class WelfareAgeItem(ContractModel):
     read_at: AwareDatetime
     review_status: WelfareAgeReview
     reviewed_at: AwareDatetime | None
-    # Ages 50–100 for which an approval hides the service from recommendations.
+    # Ages 0–120, comparing candidate inclusion and score with and without approval.
     hidden_ages: list[AgeRange]
+    added_ages: list[AgeRange]
+    score_changed_ages: list[AgeRange]
 
 
 class WelfareAgeCommand(ContractModel):

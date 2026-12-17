@@ -1,6 +1,6 @@
 """Admin review of AI age readings; only approved readings change recommendations."""
 
-from collections import Counter
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -20,8 +20,8 @@ from app.schemas.welfare_age import (
     WelfareAgeItem,
     WelfareAgeQuery,
 )
-from app.services.welfare_age_reading import content_key, hidden_ages
-from app.services.welfare_catalog import active_welfare
+from app.services.welfare_age_reading import content_key
+from app.services.welfare_catalog import active_welfare, age_changes
 
 router = APIRouter(
     prefix="/admin/welfare-ages",
@@ -45,23 +45,42 @@ def usable(row) -> bool:
     return row.groups is not None and not row.problems
 
 
-def published(db, digest=None) -> Counter:
-    """Published services per title-and-target-text key."""
+def published(db, digest=None) -> dict[str, list[bool]]:
+    """One middle-age flag per published service sharing a title and target."""
     key = content_key(WelfareRevision.title, WelfareRevision.target_text)
-    statement = active_welfare().with_only_columns(key, maintain_column_froms=True)
+    statement = active_welfare().with_only_columns(
+        key, WelfareRevision.normalized["life_stages"], maintain_column_froms=True
+    )
     if digest is not None:
         statement = statement.where(key == digest)
-    return Counter(db.scalars(statement))
+    flags = defaultdict(list)
+    for content, stages in db.execute(statement):
+        flags[content].append("중장년" in (stages or []))
+    return flags
 
 
-def item(row, services: int) -> WelfareAgeItem:
-    ranges = hidden_ages(row.groups, row.title, row.target_text) if usable(row) else []
+def ranges(ages: set[int]) -> list[AgeRange]:
+    result = []
+    for age in sorted(ages):
+        if result and result[-1].end == age - 1:
+            result[-1].end = age
+        else:
+            result.append(AgeRange(start=age, end=age))
+    return result
+
+
+def item(row, flags: list[bool]) -> WelfareAgeItem:
+    hidden, added, score_changed = (
+        age_changes(row.title, row.target_text, row.groups, flags)
+        if usable(row)
+        else (set(), set(), set())
+    )
     return WelfareAgeItem(
         id=row.id,
         version=row.version,
         title=row.title,
         target_text=row.target_text,
-        services=services,
+        services=len(flags),
         groups=row.groups,
         problems=row.problems,
         error=row.error,
@@ -70,7 +89,9 @@ def item(row, services: int) -> WelfareAgeItem:
         read_at=row.last_attempt_at,
         review_status=row.review_status,
         reviewed_at=row.reviewed_at,
-        hidden_ages=[AgeRange(start=start, end=end) for start, end in ranges],
+        hidden_ages=ranges(hidden),
+        added_ages=ranges(added),
+        score_changed_ages=ranges(score_changed),
     )
 
 
@@ -83,11 +104,11 @@ def list_readings(
 ):
     # A few hundred readings at most; filtering in Python keeps hidden_ages exact.
     try:
-        counts = published(db)
+        flags = published(db)
         rows = [
             row
             for row in db.scalars(select(WelfareAgeReading))
-            if row.content_sha256 in counts
+            if row.content_sha256 in flags
         ]
     except SQLAlchemyError:
         raise unavailable() from None
@@ -98,7 +119,7 @@ def list_readings(
     if query.q:
         needle = query.q.casefold()
         rows = [row for row in rows if needle in row.title.casefold()]
-    items = [item(row, counts[row.content_sha256]) for row in rows]
+    items = [item(row, flags[row.content_sha256]) for row in rows]
     if query.hides_only:
         items = [entry for entry in items if entry.hidden_ages]
     # Readings that would hide a service matter most; review them first.
@@ -150,7 +171,9 @@ def review_reading(
         row.reviewed_at = datetime.now(UTC) if decided else None
         row.version += 1
         db.flush()
-        result = item(row, published(db, row.content_sha256)[row.content_sha256])
+        result = item(
+            row, published(db, row.content_sha256).get(row.content_sha256, [])
+        )
         db.commit()
         return SuccessResponse(data=result, meta=build_meta(request))
     except SQLAlchemyError:

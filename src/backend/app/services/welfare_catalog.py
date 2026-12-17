@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from itertools import pairwise
 from types import SimpleNamespace
 
 from agetech_data.welfare.query import SCOPE_ORDER, services_for
@@ -11,7 +12,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models import WelfareAgeReading, WelfareRevision, WelfareService
 from app.schemas.catalog import WelfareRecord
-from app.services.welfare_age import read_age
+from app.services.welfare_age import age_expressions, read_age
 from app.services.welfare_age_reading import content_key, decide
 
 RULES_VERSION = "welfare-candidates-v4"
@@ -216,18 +217,16 @@ def matching_services(
     return [], [(candidate, "", candidate.scope) for candidate in current]
 
 
-def _age_check(candidate, age: int):
+def _age_check(title, target, age: int, groups):
     """(fits, note, score) for the applicant's age, or None to hide the service.
 
     Hide only when the text clearly states the applicant's age and it does not
     match, or when an admin-approved reading of an unclear text says so; an
     unclear age condition otherwise stays visible with a note.
     """
-    rule = read_age(candidate.target_text, candidate.name, age)
-    if not rule.certain and candidate.age_groups is not None:
-        decision = decide(
-            candidate.age_groups, age, candidate.name, candidate.target_text
-        )
+    rule = read_age(target, title, age)
+    if not rule.certain and groups is not None:
+        decision = decide(groups, age, title, target)
         if decision is not None:
             if decision.hide:
                 return None
@@ -250,21 +249,64 @@ def _age_check(candidate, age: int):
     return rule.fits, None, 0
 
 
+def _age_result(title, target, age: int, groups, middle_aged: bool):
+    """Eligibility and ranking before the age-independent living-alone bonus."""
+    if _STORE_SUPPORT.search(title):
+        return None
+    checked = _age_check(title, target, age, groups)
+    if checked is None:
+        return None
+    fits, note, score = checked
+    # The catalog targets older adults. Other ages need evidence or a matching tag.
+    if age < _OLDER_ADULT and not (fits or (age in _MIDDLE_AGE and middle_aged)):
+        return None
+    return note, score
+
+
+def age_changes(title: str, target: str, groups: list[dict], middle_aged: list[bool]):
+    """Compare unapproved and approved candidates for each published variant.
+
+    Region and period matching precede this step. The same text can be used
+    by several services with different life-stage tags. Report the union.
+    """
+    hidden, added, score_changed = set(), set(), set()
+    # Within each interval the rule, group bounds and life-stage tests are
+    # constant. Avoid parsing every source 242 times per admin request.
+    cuts = {0, _MIDDLE_AGE.start, _OLDER_ADULT, 121}
+    for _, _, low, high in age_expressions(target):
+        cuts.update((low, high + 1))
+    for group in groups:
+        if (low := group["applicant_min_age"]) is not None:
+            cuts.add(low)
+        if (high := group["applicant_max_age"]) is not None:
+            cuts.add(high + 1)
+    bounds = sorted(cuts)
+    for tagged in set(middle_aged):
+        for age, stop in pairwise(bounds):
+            before = _age_result(title, target, age, None, tagged)
+            after = _age_result(title, target, age, groups, tagged)
+            if before is not None and after is None:
+                hidden.update(range(age, stop))
+            elif before is None and after is not None:
+                added.update(range(age, stop))
+            elif before is not None and after is not None and before[1] != after[1]:
+                score_changed.update(range(age, stop))
+    return hidden, added, score_changed
+
+
 def recommend_services(matches, age: int, lives_alone: bool | None):
     ranked = []
     for candidate, region_reason, region_scope in matches:
-        if _STORE_SUPPORT.search(candidate.name):
-            continue
-        checked = _age_check(candidate, age)
+        checked = _age_result(
+            candidate.name,
+            candidate.target_text,
+            age,
+            candidate.age_groups,
+            "중장년" in candidate.life_stages,
+        )
         if checked is None:
             continue
-        fits, note, score = checked
-        # The ingested catalog is tagged as older-adult services. For other ages,
-        # require age evidence or a matching source life-stage tag.
-        if age < _OLDER_ADULT and not (
-            fits or (age in _MIDDLE_AGE and "중장년" in candidate.life_stages)
-        ):
-            continue
+        note, score = checked
         reasons = [region_reason]
         if note:
             reasons.append(note)

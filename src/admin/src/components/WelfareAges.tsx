@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../api'
 import { ageStates, createWelfareAgeApi } from '../welfareAgeApi'
-import type { AgeFilter, AgeGroup, AgePage, AgeReading, AgeReview, AgeState } from '../welfareAgeApi'
+import type { AgeFilter, AgeGroup, AgePage, AgeRange, AgeReading, AgeReview, AgeState } from '../welfareAgeApi'
 import type { AdminConnection } from './AccessBoundary'
 import StatusMessage from './StatusMessage'
 
@@ -16,8 +16,16 @@ function ageText({ applicant_min_age: low, applicant_max_age: high }: AgeGroup) 
   if (high === null) return `${low}세 이상`
   return `${low}~${high}세`
 }
-const ranges = (row: AgeReading) => row.hidden_ages.map(r => r.start === r.end ? `${r.start}세` : `${r.start}~${r.end}세`).join(', ')
+const ranges = (ages: AgeRange[]) => ages.map(r => r.start === r.end ? `${r.start}세` : `${r.start}~${r.end}세`).join(', ')
 const usable = (row: AgeReading) => row.groups !== null && row.problems.length === 0
+
+function impact(row: AgeReading) {
+  if (!usable(row)) return '검수 불가'
+  if (row.hidden_ages.length) return `승인 시 숨김 ${ranges(row.hidden_ages)}`
+  if (row.added_ages.length) return `후보 추가 ${ranges(row.added_ages)}`
+  if (row.score_changed_ages.length) return '추천 점수 변동'
+  return '후보·점수 변동 없음'
+}
 
 export default function WelfareAges({ connection }: { connection: AdminConnection }) {
   const api = useMemo(() => createWelfareAgeApi(connection.api, connection.session.token), [connection.api, connection.session.token])
@@ -44,7 +52,7 @@ export default function WelfareAges({ connection }: { connection: AdminConnectio
   return <div className="guide-workspace">
     <section className="card" aria-labelledby="ages-list-title">
       <h3 id="ages-list-title">복지 나이 조건 검수</h3>
-      <p>규칙으로 판단하지 못한 지원 대상 글을 AI가 매일 밤 대상 갈래별 나이로 정리합니다. 승인한 정리만 앱의 복지 추천에 쓰고, 승인하면 숨김 나이의 이용자에게는 그 사업을 추천하지 않습니다. 원문과 다르면 거절해 주세요.</p>
+      <p>승인한 정리만 앱의 복지 추천에 쓰입니다. 지원 대상 원문과 나이 조건이 다르면 거절해 주세요. 숨김 나이는 승인으로 추천 후보에서 새로 빠지는 나이입니다.</p>
       <form className="collection-filters" onSubmit={search}>
         <label>검수 상태<select value={state} onChange={e => setState(e.target.value as AgeState)}>{ageStates.map(k => <option key={k} value={k}>{states[k]}</option>)}</select></label>
         <label>사업명 검색<input value={query} maxLength={100} onChange={e => setQuery(e.target.value)} /></label>
@@ -53,7 +61,7 @@ export default function WelfareAges({ connection }: { connection: AdminConnectio
       </form>
       {result.loading ? <StatusMessage status="loading" /> : result.error ? <StatusMessage status="error" message={result.error} onRetry={reload} /> : result.data && <>
         <p role="status">{states[filter.state]} {result.data.total}건</p>
-        {!result.data.items.length ? <StatusMessage status="empty" message="조건에 맞는 나이 정리가 없습니다." /> : <ul className="guide-list">{result.data.items.map(row => <li key={row.id}><button className="guide-select" aria-pressed={selection?.id === row.id} onClick={() => setSelection(row)}><strong>{row.title}</strong><span>{row.hidden_ages.length ? `승인 시 숨김 ${ranges(row)}` : '숨김 없음'}</span><small>사업 {row.services}개 · {row.groups ? `갈래 ${row.groups.length}개` : '정리 실패'}</small></button></li>)}</ul>}
+        {!result.data.items.length ? <StatusMessage status="empty" message="조건에 맞는 나이 정리가 없습니다." /> : <ul className="guide-list">{result.data.items.map(row => <li key={row.id}><button className="guide-select" aria-pressed={selection?.id === row.id} onClick={() => setSelection(row)}><strong>{row.title}</strong><span>{impact(row)}</span><small>사업 {row.services}개 · {row.groups ? `갈래 ${row.groups.length}개` : '정리 실패'}</small></button></li>)}</ul>}
         <div className="pagination"><button className="secondary-button" disabled={filter.offset === 0} onClick={() => move(Math.max(0, filter.offset - 20))}>나이 정리 이전 페이지</button><button className="secondary-button" disabled={filter.offset + 20 >= result.data.total || filter.offset >= 10000} onClick={() => move(filter.offset + 20)}>나이 정리 다음 페이지</button></div>
       </>}
     </section>
@@ -72,7 +80,7 @@ function AgeDetail({ api, initial, connection, onSaved, onClose }: { api: Return
   useEffect(() => () => mutation.current?.abort(), [])
   async function decide(status: AgeReview) {
     if (sending.current) return
-    if (status === 'approved' && row.hidden_ages.length && !window.confirm(`승인하면 ${ranges(row)} 이용자에게 이 사업을 추천하지 않습니다. 승인할까요?`)) return
+    if (status === 'approved' && row.hidden_ages.length && !window.confirm(`승인하면 ${ranges(row.hidden_ages)} 이용자의 추천 후보에서 해당 사업이 빠집니다. 승인할까요?`)) return
     sending.current = true; setBusy(true); setError(''); setNotice('')
     const controller = mutation.current = new AbortController()
     try {
@@ -90,7 +98,16 @@ function AgeDetail({ api, initial, connection, onSaved, onClose }: { api: Return
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <h4>{row.title}</h4>
     <p>현재 {usable(row) ? states[row.review_status] : states.unusable}{row.reviewed_at ? ` · ${time.format(new Date(row.reviewed_at))}` : ''} · 같은 글의 사업 {row.services}개 · 정리 {time.format(new Date(row.read_at))} ({row.model ?? '모델 기록 없음'})</p>
-    {usable(row) && <p>{row.hidden_ages.length ? `승인하면 ${ranges(row)} 이용자의 추천에서 빠집니다.` : '승인해도 숨겨지는 나이는 없고, 추천 이유만 바뀝니다.'}</p>}
+    {usable(row) && <>
+      <h4>승인 전후 비교</h4>
+      <p>지역과 신청 기간이 맞는 경우를 기준으로 0~120세를 비교합니다. 추천 점수가 바뀌면 노출 순서가 달라질 수 있습니다.</p>
+      {row.services > 1 && <p>같은 글을 쓰는 사업 중 하나라도 바뀌는 나이를 표시합니다. 사업별로 적용 나이가 다를 수 있습니다.</p>}
+      <ul>
+        <li>추천 후보에서 빠짐 · {ranges(row.hidden_ages) || '없음'}</li>
+        <li>추천 후보에 추가 · {ranges(row.added_ages) || '없음'}</li>
+        <li>추천 점수 변동 · {ranges(row.score_changed_ages) || '없음'}</li>
+      </ul>
+    </>}
     <h4>지원 대상 원문</h4><pre className="quality-value">{row.target_text}</pre>
     <h4>AI 정리</h4>
     {row.groups ? <ol>{row.groups.map((g, i) => <li key={i}>
