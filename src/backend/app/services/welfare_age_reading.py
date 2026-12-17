@@ -16,7 +16,7 @@ from typing import NamedTuple
 from pydantic import BaseModel, Field
 from sqlalchemy import func, literal_column
 
-from app.services.welfare_age import age_expressions, unsure_ages
+from app.services.welfare_age import age_expressions
 
 READER_VERSION = "welfare-age-ai-v2"
 MAX_TARGET_CHARS = 3000
@@ -163,19 +163,3 @@ def decide(groups: list[dict], age: int, title: str, target: str) -> AgeDecision
     if _FAMILY.search(f"{title} {target}"):
         return None
     return AgeDecision(True, False, None, 0)
-
-
-def hidden_ages(
-    groups: list[dict], title: str, target: str, ages=range(50, 101)
-) -> list[tuple[int, int]]:
-    """Age ranges for which approving this reading hides the service."""
-    ranges: list[tuple[int, int]] = []
-    for age in unsure_ages(target, title, ages):
-        decision = decide(groups, age, title, target)
-        if decision is None or not decision.hide:
-            continue
-        if ranges and ranges[-1][1] == age - 1:
-            ranges[-1] = (ranges[-1][0], age)
-        else:
-            ranges.append((age, age))
-    return ranges

@@ -10,6 +10,7 @@ export type AgeReading = {
   id: string; version: number; title: string; target_text: string; services: number;
   groups: AgeGroup[] | null; problems: string[]; error: string | null; model: string | null;
   reader_version: string; read_at: string; review_status: AgeReview; reviewed_at: string | null; hidden_ages: AgeRange[]
+  added_ages: AgeRange[]; score_changed_ages: AgeRange[]
 }
 export type AgePage = { items: AgeReading[]; total: number; limit: number; offset: number }
 export type AgeFilter = { state: AgeState; q?: string; hides_only: boolean; offset: number }
@@ -28,7 +29,12 @@ function group(value: unknown): AgeGroup {
   const r = object(value)
   return { evidence: list(r.evidence, text), applicant_min_age: age(r.applicant_min_age), applicant_max_age: age(r.applicant_max_age), other_person_age: optional(r.other_person_age), other_conditions: optional(r.other_conditions) }
 }
-function range(value: unknown): AgeRange { const r = object(value); return { start: natural(r.start), end: natural(r.end) } }
+function range(value: unknown): AgeRange {
+  const r = object(value)
+  const start = natural(r.start), end = natural(r.end)
+  if (start > end || end > 120) throw invalid()
+  return { start, end }
+}
 function reading(value: unknown): AgeReading {
   const r = object(value); const status = text(r.review_status)
   if (!reviews.includes(status) || natural(r.version) < 1) throw invalid()
@@ -37,6 +43,7 @@ function reading(value: unknown): AgeReading {
     groups: r.groups === null ? null : list(r.groups, group), problems: list(r.problems, text), error: optional(r.error), model: optional(r.model),
     reader_version: text(r.reader_version), read_at: instant(r.read_at), review_status: status as AgeReview,
     reviewed_at: r.reviewed_at === null ? null : instant(r.reviewed_at), hidden_ages: list(r.hidden_ages, range),
+    added_ages: list(r.added_ages, range), score_changed_ages: list(r.score_changed_ages, range),
   }
 }
 function page(value: unknown): AgePage { const r = object(value); if (natural(r.limit) === 0) throw invalid(); return { items: list(r.items, reading), total: natural(r.total), offset: natural(r.offset), limit: natural(r.limit) } }

@@ -19874,6 +19874,20 @@
             },
             "type": "array",
             "title": "Hidden Ages"
+          },
+          "added_ages": {
+            "items": {
+              "$ref": "#/components/schemas/AgeRange"
+            },
+            "type": "array",
+            "title": "Added Ages"
+          },
+          "score_changed_ages": {
+            "items": {
+              "$ref": "#/components/schemas/AgeRange"
+            },
+            "type": "array",
+            "title": "Score Changed Ages"
           }
         },
         "additionalProperties": false,
@@ -19892,7 +19906,9 @@
           "read_at",
           "review_status",
           "reviewed_at",
-          "hidden_ages"
+          "hidden_ages",
+          "added_ages",
+          "score_changed_ages"
         ],
         "title": "WelfareAgeItem"
       },

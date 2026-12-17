@@ -13,7 +13,8 @@ const initial = (): AgeReading => ({
   id: key, version: 1, title: '장수수당', target_text: '1) 지원대상 - 만 85세 이상 어르신 2) 선정기준 - 1년 이상 거주', services: 2,
   groups: [{ evidence: ['만 85세 이상 어르신'], applicant_min_age: 85, applicant_max_age: null, other_person_age: null, other_conditions: null }],
   problems: [], error: null, model: 'gemini-3.5-flash-lite', reader_version: 'welfare-age-ai-v2', read_at: '2026-12-16T03:30:00Z',
-  review_status: 'pending', reviewed_at: null, hidden_ages: [{ start: 50, end: 84 }],
+  review_status: 'pending', reviewed_at: null, hidden_ages: [{ start: 65, end: 84 }],
+  added_ages: [], score_changed_ages: [{ start: 85, end: 120 }],
 })
 const page = (items: unknown[]) => ({ items, total: items.length, limit: 20, offset: 0 })
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify({ data, meta: { request_id: actor } }), { status })
@@ -44,6 +45,8 @@ it('adapter sends filters, token and the expected version; rejects malformed rep
   await expect(ages.review({ ...initial(), id: '../../elsewhere' }, 'approved')).rejects.toThrow()
   send.mockResolvedValueOnce(reply(page([{ ...initial(), review_status: 'published' }])))
   await expect(ages.list({ state: 'pending', hides_only: false, offset: 0 })).rejects.toThrow()
+  send.mockResolvedValueOnce(reply(page([{ ...initial(), hidden_ages: [{ start: 64, end: 60 }] }])))
+  await expect(ages.list({ state: 'pending', hides_only: false, offset: 0 })).rejects.toThrow()
 })
 
 it('shows the source text, the reading and the ages an approval hides; approval needs confirmation', async () => {
@@ -51,9 +54,12 @@ it('shows the source text, the reading and the ages an approval hides; approval 
   fireEvent.click(await screen.findByRole('button', { name: /장수수당/ }))
   expect(screen.getByText('85세 이상')).toBeTruthy()
   expect(screen.getByText('근거: “만 85세 이상 어르신”')).toBeTruthy()
-  expect(screen.getByText('승인하면 50~84세 이용자의 추천에서 빠집니다.')).toBeTruthy()
+  expect(screen.getByText('추천 후보에서 빠짐 · 65~84세')).toBeTruthy()
+  expect(screen.getByText('추천 점수 변동 · 85~120세')).toBeTruthy()
+  expect(screen.getByText(/사업별로 적용 나이가 다를 수/)).toBeTruthy()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   fireEvent.click(screen.getByRole('button', { name: '승인' }))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('65~84세'))
   expect(posts(f.send)).toHaveLength(0)
   confirm.mockReturnValue(true)
   fireEvent.click(screen.getByRole('button', { name: '승인' }))
@@ -63,6 +69,15 @@ it('shows the source text, the reading and the ages an approval hides; approval 
   fireEvent.click(screen.getByRole('button', { name: '검수 대기로 되돌리기' }))
   await screen.findByText('검수 결과를 기록했습니다: 검수 대기')
   expect(JSON.parse(posts(f.send)[1][1]!.body as string)).toEqual({ expected_version: 2, status: 'pending' })
+})
+
+it('shows additions and score changes when no age loses a candidate', async () => {
+  const f = fixture({ ...initial(), hidden_ages: [], added_ages: [{ start: 39, end: 39 }] }); f.show()
+  fireEvent.click(await screen.findByRole('button', { name: /후보 추가 39세/ }))
+  expect(screen.getByText('추천 후보에서 빠짐 · 없음')).toBeTruthy()
+  expect(screen.getByText('추천 후보에 추가 · 39세')).toBeTruthy()
+  expect(screen.getByText('추천 점수 변동 · 85~120세')).toBeTruthy()
+  expect(screen.queryByText(/추천 이유만/)).toBeNull()
 })
 
 it('a failed reading is shown but cannot be reviewed', async () => {

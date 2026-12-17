@@ -23,9 +23,9 @@ from app.services.welfare_age_reading import (
     AgeReading,
     content_key,
     decide,
-    hidden_ages,
     verify,
 )
+from app.services.welfare_catalog import age_changes, recommend_services
 
 admin_db = shared_admin_db
 
@@ -102,8 +102,61 @@ def test_decide_hides_only_when_no_group_takes_the_age():
     assert decide(LONGEVITY_GROUPS, 90, title, target).fits is True
     # A family allowance keeps the rule-based note even if the reading is wrong.
     assert decide(LONGEVITY_GROUPS, 70, "효행장려금", target) is None
-    assert hidden_ages(LONGEVITY_GROUPS, *LONGEVITY) == [(50, 84)]
-    assert hidden_ages(LOAN_GROUPS, *LOAN) == []
+    assert age_changes(*LONGEVITY, LONGEVITY_GROUPS, [False])[0] == set(range(65, 85))
+    assert not age_changes(*LOAN, LOAN_GROUPS, [False])[0]
+
+
+VACCINE = ("예방접종 지원", "60세 이상 어르신(1966. 12. 31. 이전 출생자, 2026년 기준)")
+MISSING_AGE = [group(["60세 이상 어르신"])]
+
+
+@pytest.mark.parametrize(
+    ("text", "groups"),
+    [
+        (VACCINE, MISSING_AGE),
+        (LONGEVITY, LONGEVITY_GROUPS),
+        (LOAN, LOAN_GROUPS),
+        (("효행수당", LONGEVITY[1]), LONGEVITY_GROUPS),
+        (("청년 지원", "1) 0~18세 2) 105세 이상"), [group(["0~18세"], 0, 18)]),
+        (("경로우대업소 지원", LONGEVITY[1]), LONGEVITY_GROUPS),
+    ],
+)
+def test_preview_matches_recommendations_at_every_age(text, groups):
+    title, target = text
+    candidate = SimpleNamespace(name=title, target_text=target, serv_id="WLF1")
+
+    def visible(age, reading):
+        candidate.age_groups = reading
+        return bool(recommend_services([(candidate, "", "national")], age, True))
+
+    for flags in ([False], [True], [True, False]):
+        removed, added = set(), set()
+        for tagged in flags:
+            candidate.life_stages = ["중장년"] if tagged else []
+            for age in range(121):
+                before, after = visible(age, None), visible(age, groups)
+                if before and not after:
+                    removed.add(age)
+                if after and not before:
+                    added.add(age)
+        assert age_changes(title, target, groups, flags)[:2] == (removed, added)
+
+
+def test_preview_distinguishes_candidate_and_score_changes():
+    loss = set(range(60, 65))
+    assert age_changes(*VACCINE, MISSING_AGE, [False]) == (loss, set(), set())
+    # A middle-age tag keeps 40–59 visible, but the unmatched cue (-1)
+    # becomes an unbounded group (0). Another service can lose ages 60–64.
+    changed = set(range(40, 60))
+    assert age_changes(*VACCINE, MISSING_AGE, [True]) == (set(), set(), changed)
+    assert age_changes(*VACCINE, MISSING_AGE, [True, False]) == (loss, set(), changed)
+    assert age_changes(*LONGEVITY, LONGEVITY_GROUPS, [True]) == (
+        set(range(40, 85)),
+        set(),
+        set(range(85, 121)),
+    )
+    lower = [group(["60세 이상 어르신"], 50)]
+    assert age_changes(*VACCINE, lower, [False])[1] == set(range(50, 60))
 
 
 def catalog(tmp_path, texts):
@@ -340,7 +393,9 @@ def test_only_approved_readings_change_recommendations(readings):
     assert page["total"] == 1
     [longevity] = page["items"]
     assert longevity["title"] == "장수수당" and longevity["services"] == 2
-    assert longevity["hidden_ages"] == [{"start": 50, "end": 84}]
+    assert longevity["hidden_ages"] == [{"start": 65, "end": 84}]
+    assert longevity["added_ages"] == []
+    assert longevity["score_changed_ages"] == [{"start": 85, "end": 120}]
     # The loan reading cites an age that is not in its evidence.
     [loan] = listing(env, state="unusable")["items"]
     assert loan["problems"] == ["나이 숫자가 근거에 없음"]
@@ -367,3 +422,18 @@ def test_only_approved_readings_change_recommendations(readings):
     assert recommended(env, 70).keys() == before.keys()
     count = select(func.count()).select_from(WelfareAgeReading)
     assert env.db.scalar(count) == 2
+
+
+def test_preview_catches_lost_age_evidence_before_approval(admin_db, tmp_path):
+    db = admin_db.db
+    path = catalog(tmp_path, [VACCINE])
+    apply_import(db, prepare_import(path, source="central"))
+    db.commit()
+    run(db, Reader({VACCINE[0]: MISSING_AGE}))
+    [row] = listing(admin_db, hides_only=True)["items"]
+    assert row["hidden_ages"] == [{"start": 60, "end": 64}]
+    assert VACCINE[0] in recommended(admin_db, 60)
+    saved = decide_on(admin_db, row, "approved").json()["data"]
+    assert saved["hidden_ages"] == row["hidden_ages"]
+    assert VACCINE[0] not in recommended(admin_db, 60)
+    assert VACCINE[0] in recommended(admin_db, 65)
